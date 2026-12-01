@@ -1,0 +1,87 @@
+{
+  "examples": [
+    {
+      "title": "Explain an abstract concept with verification",
+      "task": "Explain Transformer scaled dot-product attention as an interactive HTML page in Italian.",
+      "stack_tokens": [],
+      "status": "selected",
+      "selections": [
+        {
+          "capability": "html-explainer",
+          "intent": "mxplain.explain-concept",
+          "reason": "The user asks for an interactive HTML explainer of a technical concept, with no repository code to trace.",
+          "needs": [
+            {
+              "requires": "codebase-explainer",
+              "applies": false,
+              "reason": "Transformer attention is a general ML concept, not a local codebase or diff."
+            }
+          ]
+        },
+        {
+          "capability": "explainer-verify",
+          "intent": "mxplain.verify-explainer",
+          "reason": "Every generated explainer must pass the claim-by-claim anti-hallucination and JS math parity gate before delivery."
+        }
+      ],
+      "reason": "Build the single-file interactive HTML explainer, then verify every equation, citation, and JS widget calculation.",
+      "questions": []
+    },
+    {
+      "title": "Explain a bug fix in a repository",
+      "task": "Explain what our latest auth token refresh bug fix changed, why it broke, and how the flow works now as an interactive HTML page.",
+      "stack_tokens": [],
+      "status": "selected",
+      "selections": [
+        {
+          "capability": "codebase-explainer",
+          "intent": "mxplain.codebase-bugfix",
+          "reason": "The bug fix lives in real source code and requires verified git diff inspection, file:line anchors, and blast radius tracing first."
+        },
+        {
+          "capability": "html-explainer",
+          "intent": "mxplain.explain-code",
+          "reason": "Assemble the single-file interactive HTML page with Architecture Delta or execution stepper from codebase_trace.",
+          "needs": [
+            {
+              "requires": "codebase-explainer",
+              "applies": true,
+              "reason": "The subject is a real repository bug fix that must be traced from source files before HTML authoring."
+            }
+          ]
+        },
+        {
+          "capability": "explainer-verify",
+          "intent": "mxplain.verify-explainer",
+          "reason": "Re-open referenced workspace files to verify every symbol, line range, snippet, and branch condition."
+        }
+      ],
+      "reason": "Trace real code first, assemble the interactive explainer, then audit all code references against the workspace.",
+      "questions": []
+    },
+    {
+      "title": "Fact-check an existing HTML explainer",
+      "task": "Audit docs/oauth-pkce-explainer.html claim by claim against RFC 7636 and fix any math or spec errors.",
+      "stack_tokens": [],
+      "status": "selected",
+      "selections": [
+        {
+          "capability": "explainer-verify",
+          "intent": "mxplain.verify-explainer",
+          "reason": "The HTML explainer already exists; only claim-by-claim verification and in-place repair are requested."
+        }
+      ],
+      "reason": "One step: audit and repair the existing HTML file directly without authoring a new explainer from scratch.",
+      "questions": []
+    },
+    {
+      "title": "Request outside the catalog",
+      "task": "Write a Dockerfile for our Go API service.",
+      "stack_tokens": [],
+      "status": "no_match",
+      "selections": [],
+      "reason": "The user wants container packaging code, not an interactive HTML explainer or fact-check audit.",
+      "questions": []
+    }
+  ]
+}

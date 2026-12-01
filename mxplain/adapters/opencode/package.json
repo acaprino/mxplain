@@ -1,0 +1,8 @@
+{
+  "name": "mxplain",
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "mxplain",
+  "interface": {
+    "displayName": "MXplain"
+  },
+  "plugins": [
+    {
+      "name": "mxplain",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

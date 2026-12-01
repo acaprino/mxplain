@@ -1,0 +1,31 @@
+{
+  "decisions": [
+    {
+      "source": "mxplain-skills",
+      "content": "skills/mxplain/SKILL.md, assets/starter-template.html, references/*, scripts/validate_explainer.py",
+      "form": "capability",
+      "targets": [
+        "html-explainer"
+      ],
+      "reason": "Interactive HTML explainer authoring applies only when the user asks for an explainer page; keeping it on demand avoids paying token cost in unrelated sessions while shipping every reference, template, and validator script."
+    },
+    {
+      "source": "mxplain-skills",
+      "content": "skills/mxplain-codebase/SKILL.md, references/code-tracing.md",
+      "form": "capability",
+      "targets": [
+        "codebase-explainer"
+      ],
+      "reason": "Grounded codebase and bug-fix tracing applies only when explaining real repository code; split as a dedicated intake capability so codebase_trace has one owner and feeds html-explainer via conditional needs."
+    },
+    {
+      "source": "mxplain-skills",
+      "content": "skills/mxplain-verify/SKILL.md, references/verification-rubric.md",
+      "form": "capability",
+      "targets": [
+        "explainer-verify"
+      ],
+      "reason": "Claim-by-claim anti-hallucination verification runs both as the mandatory final step after html-explainer and standalone on existing HTML explainers; it requires no session-wide text or active hooks."
+    }
+  ]
+}
