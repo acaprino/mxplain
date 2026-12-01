@@ -45,7 +45,7 @@ agy plugin install <path-to-mxplain>/mxplain/adapters/antigravity
 - **Muro desktop:** **Sync -> Add plugin** -> `https://github.com/acaprino/mxplain` (or choose `mxplain.mp` locally).
 - **OpenCode, Pi, Hermes, VS Code Copilot:** follow `mxplain/adapters/<harness>/INSTALL.md` or run `muro project extract mxplain.mp --harness <harness> --out <dir>`.
 
-## What Is Inside (`0.1.0`)
+## What Is Inside (`0.0.1`)
 
 `mxplain.mp` is the single Muro source of truth (pinned to `acaprino/mxplain@v0.0.1`, MIT, zero always-on session text, zero active hooks). Pushing `mxplain.mp` to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml) to validate, rebuild `mxplain/`, regenerate `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, and `releases/<tag>.md`, and publish the GitHub Release (`mxplain-v<version>`).
 

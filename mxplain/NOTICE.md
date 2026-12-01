@@ -1,4 +1,4 @@
-MXplain v0.1.0 — Aggregated NOTICE
+MXplain v0.0.1 — Aggregated NOTICE
 
 The following upstream works are adapted and merged into MXplain:
 

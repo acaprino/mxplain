@@ -1,5 +1,5 @@
 {
   "name": "mxplain",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Portable multi-platform explainer plugin. Turns any concept, bug fix, paper, codebase, or process into a verified, technical-minimalist interactive HTML page with Feynman progressive depth, ADHD-friendly rhythm, operable visuals, X-vs-Y comparisons, and claim-by-claim fact-checking."
 }
