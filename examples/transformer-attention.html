@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attention nei Transformer · MXplain</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #F4F7FA;
+      --surface: #FFFFFF;
+      --surface-subtle: #EBF0F6;
+      --border: #D5DFE9;
+      --border-strong: #64748B;
+      --ink: #0F172A;
+      --ink-secondary: #1E293B;
+      --ink-muted: #475569;
+      --accent: #0369A1;
+      --accent-soft: #E0F2FE;
+      --accent-ink: #075985;
+      --on-accent: #FFFFFF;
+
+      --badge-verified-ink: #065F46;
+      --badge-verified-bg: #ECFDF5;
+      --badge-verified-border: #A7F3D0;
+
+      --badge-analogy-ink: #92400E;
+      --badge-analogy-bg: #FFFBEB;
+      --badge-analogy-border: #FDE68A;
+
+      --badge-computed-ink: #075985;
+      --badge-computed-bg: #F0F9FF;
+      --badge-computed-border: #BAE6FD;
+
+      --badge-limit-ink: #9F1239;
+      --badge-limit-bg: #FFF1F2;
+      --badge-limit-border: #FECDD3;
+
+      --shadow-surface:
+        0 0 0 1px rgb(15 23 42 / 0.06),
+        0 2px 4px rgb(15 23 42 / 0.05),
+        0 10px 24px -6px rgb(15 23 42 / 0.09);
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+      --lh-display: 1.15;
+      --lh-heading: 1.25;
+      --lh-body: 1.5;
+      --lh-control: 1.4;
+
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-7: 32px;
+      --space-8: 48px;
+      --space-9: 56px;
+
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --max-w: 860px;
+      --measure: 68ch;
+      --nav-h: 56px;
+      --ease: 150ms ease-out;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0B0F17;
+      --surface: #111827;
+      --surface-subtle: #182234;
+      --border: #253247;
+      --border-strong: #64748B;
+      --ink: #F1F5F9;
+      --ink-secondary: #DBE4F0;
+      --ink-muted: #94A3B8;
+      /* Same hue (242.7 deg) as light --accent, chroma lowered ~25% for dark-mode calm */
+      --accent: #77B2DF;
+      --accent-soft: #132B3D;
+      --accent-ink: #A2D1F6;
+      --on-accent: #0B0F17;
+
+      --badge-verified-ink: #6EE7B7;
+      --badge-verified-bg: #062E22;
+      --badge-verified-border: #065F46;
+
+      --badge-analogy-ink: #FCD34D;
+      --badge-analogy-bg: #2E2005;
+      --badge-analogy-border: #78350F;
+
+      --badge-computed-ink: #A2D1F6;
+      --badge-computed-bg: #132B3D;
+      --badge-computed-border: #254F6E;
+
+      --badge-limit-ink: #FDA4AF;
+      --badge-limit-bg: #350B17;
+      --badge-limit-border: #881337;
+
+      --shadow-surface:
+        0 0 0 1px rgb(0 0 0 / 0.16),
+        0 2px 4px rgb(0 0 0 / 0.14),
+        0 12px 24px -6px rgb(0 0 0 / 0.16);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: calc(var(--nav-h) + var(--space-5));
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      font-weight: 400;
+      line-height: var(--lh-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .skip-link {
+      position: fixed;
+      left: -9999px;
+      top: var(--space-2);
+      background: var(--accent);
+      color: var(--on-accent);
+      padding: var(--space-2) var(--space-4);
+      line-height: var(--lh-control);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+      font-weight: 600;
+      z-index: 200;
+      text-decoration: none;
+      transition: opacity var(--ease), transform var(--ease);
+    }
+    .skip-link:focus { left: var(--space-3); }
+    .skip-link:hover { opacity: 0.92; }
+    .skip-link:active { transform: translateY(1px); }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .skip-link:focus-visible { outline-color: var(--ink); }
+
+    /* Sticky Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .progress-track {
+      height: 3px;
+      width: 100%;
+      background: var(--surface-subtle);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 80ms linear;
+    }
+
+    .topbar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: var(--space-2) var(--space-4);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: var(--space-2) var(--space-3);
+    }
+
+    .topbar-brand {
+      grid-column: 1;
+      grid-row: 1;
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 600;
+      line-height: var(--lh-control);
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .layer-nav {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-1);
+      padding: var(--space-2) 0 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .layer-nav a {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: var(--lh-control);
+      color: var(--ink-muted);
+      text-decoration: none;
+      padding: var(--space-2) var(--space-1);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background-color var(--ease), color var(--ease), border-color var(--ease), transform var(--ease);
+    }
+    @media (hover: hover) {
+      .layer-nav a:hover { color: var(--ink); background: var(--surface-subtle); border-color: var(--border-strong); }
+    }
+    .layer-nav a:active { transform: scale(0.97); }
+    .layer-nav a[aria-current="location"] {
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .theme-btn {
+      grid-column: 2;
+      grid-row: 1;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: var(--lh-control);
+      color: var(--ink);
+      background: var(--surface-subtle);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: var(--space-2) var(--space-3);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--ease), border-color var(--ease), color var(--ease), transform var(--ease);
+    }
+    @media (hover: hover) {
+      .theme-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+    }
+    .theme-btn:active:not(:disabled) { transform: scale(0.97); }
+    .theme-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .theme-btn[aria-pressed="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    @media (min-width: 720px) {
+      .topbar-inner {
+        padding: 0 var(--space-7);
+        min-height: var(--nav-h);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-4);
+      }
+      .layer-nav {
+        grid-column: auto;
+        grid-row: auto;
+        display: flex;
+        align-items: center;
+        border-top: none;
+        padding: var(--space-1);
+        margin: calc(var(--space-1) * -1) 0;
+      }
+      .layer-nav a { font-size: 0.8125rem; padding: var(--space-2) var(--space-4); }
+      .theme-btn { font-size: 0.8125rem; padding: var(--space-2) var(--space-4); }
+    }
+
+    /* Main Column & Footer Container */
+    main {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: var(--space-8) var(--space-5) var(--space-8);
+    }
+
+    .footer-shell {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 var(--space-5) var(--space-9);
+    }
+
+    @media (min-width: 720px) {
+      body { font-size: 1.0625rem; }
+      .topbar-inner { padding: 0 var(--space-7); }
+      main { padding: var(--space-8) var(--space-7) var(--space-8); }
+      .footer-shell { padding: 0 var(--space-7) var(--space-9); }
+    }
+
+    .doc-header {
+      padding-bottom: var(--space-6);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: var(--space-8);
+    }
+
+    .doc-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: var(--lh-control);
+      color: var(--ink-muted);
+    }
+
+    h1 {
+      margin: 0 0 var(--space-4);
+      font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: var(--lh-display);
+      max-width: 26ch;
+      color: var(--ink);
+    }
+
+    .doc-subtitle {
+      margin: 0;
+      font-size: 1.125rem;
+      line-height: var(--lh-body);
+      color: var(--ink-secondary);
+      max-width: var(--measure);
+    }
+
+    /* Layers */
+    .layer { margin-bottom: var(--space-9); }
+    .layer:last-child { margin-bottom: 0; }
+
+    .layer-head {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-3);
+      margin: 0 0 var(--space-4);
+      padding-bottom: var(--space-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .layer-num {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 700;
+      line-height: var(--lh-heading);
+      color: var(--accent);
+      letter-spacing: 0.04em;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: var(--lh-heading);
+      color: var(--ink);
+    }
+
+    h3 {
+      margin: var(--space-8) 0 var(--space-2);
+      font-size: 1.15rem;
+      font-weight: 650;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    h2 + p, h3 + p, .layer-head + p { margin-top: 0; }
+
+    p {
+      margin: 0 0 var(--space-4);
+      max-width: var(--measure);
+      color: var(--ink-secondary);
+      text-align: left;
+    }
+    p strong { color: var(--ink); font-weight: 600; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.875em;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 0 var(--space-1);
+      border-radius: var(--radius-sm);
+      color: var(--ink);
+      overflow-wrap: anywhere;
+    }
+    @media (min-width: 520px) {
+      code { white-space: nowrap; }
+    }
+
+    .formula-bar {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      line-height: var(--lh-control);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      padding: var(--space-4) var(--space-6);
+      margin: var(--space-4) 0 var(--space-5);
+      box-shadow: var(--shadow-surface);
+      overflow-x: auto;
+      color: var(--ink);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: var(--lh-control);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+    }
+    .badge-verified { color: var(--badge-verified-ink); background: var(--badge-verified-bg); border-color: var(--badge-verified-border); }
+    .badge-analogy { color: var(--badge-analogy-ink); background: var(--badge-analogy-bg); border-color: var(--badge-analogy-border); }
+    .badge-computed { color: var(--badge-computed-ink); background: var(--badge-computed-bg); border-color: var(--badge-computed-border); }
+    .badge-limit { color: var(--badge-limit-ink); background: var(--badge-limit-bg); border-color: var(--badge-limit-border); }
+
+    /* Cards & Callouts */
+    .core-box {
+      border-left: 4px solid var(--accent);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      border-radius: 0 var(--radius-md) var(--radius-md) 0;
+      padding: var(--space-5) var(--space-6);
+      margin-bottom: var(--space-4);
+      box-shadow: var(--shadow-surface);
+    }
+    .core-box p { color: var(--ink); margin-bottom: var(--space-3); font-size: 1.0625rem; }
+    .core-box p:last-child { margin-bottom: 0; color: var(--ink-secondary); font-size: 1rem; }
+
+    .context-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-3);
+      margin: var(--space-4) 0;
+    }
+    .context-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--space-4);
+      box-shadow: var(--shadow-surface);
+      min-width: 0;
+    }
+    .context-k {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: var(--lh-control);
+      color: var(--accent);
+      margin-bottom: var(--space-1);
+    }
+    .context-tile p {
+      margin: 0;
+      font-size: 0.9375rem;
+      line-height: var(--lh-body);
+      color: var(--ink-secondary);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--space-5) var(--space-6);
+      margin: var(--space-4) 0;
+      box-shadow: var(--shadow-surface);
+    }
+    .card > h3 { margin: var(--space-3) 0 var(--space-2); }
+    .card > :last-child { margin-bottom: 0; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-4);
+      margin: var(--space-4) 0;
+      align-items: stretch;
+    }
+    .two-col > .card,
+    .two-col > .callout-limit {
+      margin: 0;
+      max-width: none;
+      min-width: 0;
+    }
+
+    .callout-limit {
+      background: var(--badge-limit-bg);
+      border: 1px solid var(--badge-limit-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-5) var(--space-6);
+      margin: var(--space-4) 0;
+      box-shadow: var(--shadow-surface);
+    }
+    .callout-limit h3 { margin: var(--space-3) 0 var(--space-2); color: var(--badge-limit-ink); }
+    .callout-limit p { margin: 0; color: var(--badge-limit-ink); font-size: 0.95rem; }
+    .callout-limit code { color: var(--badge-limit-ink); background: transparent; border-color: var(--badge-limit-border); }
+
+    /* Mini Steps Grid (2x2 on desktop for crisp scannability) */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-4);
+      margin: var(--space-4) 0 var(--space-6);
+    }
+    .step-tile { min-width: 0; }
+
+    .step-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: var(--space-4) var(--space-5);
+      box-shadow: var(--shadow-surface);
+    }
+    .step-tile .step-k {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: var(--lh-control);
+      color: var(--accent);
+      margin-bottom: var(--space-1);
+    }
+    .step-tile h3 { margin: 0 0 var(--space-2); font-size: 1rem; line-height: 1.3; }
+    .step-tile p { margin: 0; font-size: 0.9375rem; line-height: var(--lh-body); }
+
+    /* Collapsible Details */
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      margin: var(--space-4) 0;
+      box-shadow: var(--shadow-surface);
+      overflow: hidden;
+    }
+    summary {
+      cursor: pointer;
+      padding: var(--space-3) var(--space-5);
+      min-height: 44px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      line-height: var(--lh-control);
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      border-radius: var(--radius-md);
+      transition: background-color var(--ease), color var(--ease);
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+" / ""; font-family: var(--font-mono); color: var(--ink-muted); font-size: 1.1rem; }
+    details[open] summary { border-bottom: 1px solid var(--border); border-radius: var(--radius-md) var(--radius-md) 0 0; }
+    details[open] summary::after { content: "−" / ""; }
+    details summary:hover { background: var(--surface-subtle); }
+    details summary:active { background: var(--accent-soft); color: var(--accent-ink); }
+    .details-body { padding: var(--space-4) var(--space-5); }
+    .details-body > :last-child { margin-bottom: 0; }
+
+    /* Interactive Figures */
+    .figure-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-surface);
+      overflow: hidden;
+      margin: var(--space-6) 0;
+    }
+
+    .figure-header {
+      padding: var(--space-3) var(--space-6);
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+
+    .figure-title {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 0.95rem;
+      font-weight: 650;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .figure-body { padding: var(--space-5) var(--space-6); }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+    }
+
+    .control-label {
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: var(--lh-control);
+      color: var(--ink-muted);
+      margin-right: var(--space-1);
+    }
+
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: var(--lh-control);
+      padding: var(--space-2) var(--space-4);
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background-color var(--ease), border-color var(--ease), color var(--ease), transform var(--ease);
+    }
+    @media (hover: hover) {
+      .btn:not([aria-pressed="true"]):hover:not(:disabled) {
+        border-color: var(--accent);
+        background: var(--surface-subtle);
+        color: var(--ink);
+      }
+      .btn[aria-pressed="true"]:hover:not(:disabled) {
+        background: var(--accent-soft);
+        border-color: var(--accent-ink);
+        color: var(--accent-ink);
+      }
+    }
+    .btn[aria-pressed="true"] {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .state-pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0 var(--space-1);
+      border-radius: var(--radius-sm);
+      border: 1px solid currentColor;
+      line-height: 1.3;
+    }
+
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+      flex: 1 1 240px;
+      max-width: 340px;
+    }
+
+    .slider-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .range-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-4);
+      margin-bottom: var(--space-4);
+    }
+    .slider-head label {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      line-height: var(--lh-control);
+      color: var(--ink);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .range-output {
+      font-family: var(--font-mono);
+      font-size: 0.9375rem;
+      font-weight: 700;
+      line-height: var(--lh-control);
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: var(--space-1) var(--space-2);
+      min-width: 48px;
+      text-align: center;
+    }
+    .slider-field input[type="range"] {
+      width: 100%;
+      min-height: 36px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      transition: opacity var(--ease);
+    }
+    .slider-field input[type="range"]:hover:not(:disabled) { opacity: 0.9; }
+    .slider-field input[type="range"]:active:not(:disabled) { cursor: grabbing; }
+    .slider-field input[type="range"]:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .svg-wrap svg {
+      display: block;
+      min-width: 540px;
+      width: 100%;
+      height: auto;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: var(--space-3);
+      margin-top: var(--space-4);
+    }
+
+    .metric-box {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-3) var(--space-4);
+    }
+    .metric-k {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: var(--lh-control);
+      color: var(--ink-muted);
+    }
+    .metric-v {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--ink);
+      margin-top: var(--space-3);
+    }
+
+    .live-note {
+      margin: var(--space-4) 0 0;
+      font-size: 0.9375rem;
+      line-height: var(--lh-body);
+      color: var(--ink-secondary);
+      min-height: 2.8em;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: var(--space-5) 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      box-shadow: var(--shadow-surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+      line-height: var(--lh-body);
+      text-align: left;
+    }
+
+    caption {
+      text-align: left;
+      padding: var(--space-3) var(--space-4);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: var(--lh-control);
+      color: var(--ink-muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+
+    th, td {
+      padding: var(--space-3) var(--space-4);
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    thead th {
+      background: var(--surface-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      line-height: var(--lh-control);
+      color: var(--ink-muted);
+    }
+
+    tbody tr:last-child th,
+    tbody tr:last-child td { border-bottom: none; }
+    tbody th { font-weight: 600; color: var(--ink); white-space: nowrap; }
+    tbody td { color: var(--ink-secondary); font-weight: 400; }
+
+    /* Verification Ledger */
+    .verification-ledger {
+      padding: var(--space-5) var(--space-6);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-surface);
+      font-size: 0.9375rem;
+    }
+
+    .ledger-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-3);
+      margin-bottom: var(--space-3);
+    }
+
+    .ledger-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .ledger-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-4);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: var(--lh-control);
+      color: var(--ink-muted);
+      margin-bottom: var(--space-3);
+    }
+
+    .ledger-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+      font-size: 0.875rem;
+      color: var(--ink-muted);
+    }
+
+    .ledger-sources {
+      margin: var(--space-2) 0 0;
+      padding-left: var(--space-5);
+      color: var(--ink-secondary);
+    }
+    .ledger-sources li { margin-bottom: var(--space-2); }
+
+    @media (pointer: coarse) {
+      .btn, .theme-btn, .layer-nav a, .slider-field input[type="range"] {
+        min-height: 44px;
+        min-width: 44px;
+      }
+    }
+
+    @media (forced-colors: active) {
+      .btn[aria-pressed="true"],
+      .layer-nav a[aria-current="location"] {
+        border-width: 2px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+      .btn:active, .theme-btn:active, .layer-nav a:active, .skip-link:active {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Vai al contenuto principale</a>
+
+  <header class="topbar">
+    <div class="progress-track" aria-hidden="true">
+      <div class="progress-bar" id="reading-progress"></div>
+    </div>
+    <div class="topbar-inner">
+      <div class="topbar-brand">MXplain <span aria-hidden="true">·</span> Attention</div>
+      <nav class="layer-nav" aria-label="Livelli della spiegazione">
+        <a href="#layer-tldr" data-nav="layer-tldr" aria-current="location">01 Contesto</a>
+        <a href="#layer-analogy" data-nav="layer-analogy">02 Esempio</a>
+        <a href="#layer-mechanism" data-nav="layer-mechanism">03 Meccanismo</a>
+      </nav>
+      <button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false">Tema scuro</button>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1">
+    <div class="doc-header">
+      <div class="doc-meta">
+        <span>MXplain 01</span>
+        <span aria-hidden="true">·</span>
+        <span>Concetto tecnico</span>
+        <span class="badge badge-verified">Verificato</span>
+      </div>
+      <h1>Come funziona l'Attention nei Transformer</h1>
+      <p class="doc-subtitle">Dal singolo calcolo tra due vettori alla Scaled Dot-Product Attention di Vaswani et al. (2017), con simulazioni live.</p>
+    </div>
+
+    <!-- LAYER 1: CONTEXT & 2-LINE CORE -->
+    <section id="layer-tldr" class="layer" data-layer="tldr" aria-labelledby="h-tldr">
+      <div class="layer-head">
+        <span class="layer-num" aria-hidden="true">01</span>
+        <h2 id="h-tldr">Contesto e idea in 2 righe</h2>
+      </div>
+
+      <div class="core-box">
+        <p>La <strong>Self-Attention</strong> permette a ogni token di pesare in parallelo gli altri token della frase (solo quelli precedenti nei decoder causali). Il risultato è un nuovo vettore che porta dentro il contesto rilevante.</p>
+        <p>Invece di comprimere tutta la frase in un unico stato sequenziale come le RNN, ogni token cerca direttamente quelli più utili tramite una media pesata differenziabile.</p>
+      </div>
+
+      <div class="context-strip" data-mxplain="context">
+        <div class="context-tile">
+          <div class="context-k">Dove la incontri</div>
+          <p>È il blocco centrale di ogni LLM moderno (Claude, Gemini, GPT) per collegare pronomi, variabili di codice e riferimenti lontani dentro un prompt lungo.</p>
+        </div>
+        <div class="context-tile">
+          <div class="context-k">Problema che risolve</div>
+          <p>Le reti ricorrenti (RNN) elaborano un token alla volta: perdono segnale sulle dipendenze lunghe e non sfruttano il parallelismo delle GPU.</p>
+        </div>
+        <div class="context-tile">
+          <div class="context-k">Perimetro di questa guida</div>
+          <p>Copre il singolo blocco di <em>Scaled Dot-Product Attention</em> e il fattore <code>1/√d_k</code>. Fuori perimetro: training distribuito, KV-cache e FlashAttention hardware.</p>
+        </div>
+      </div>
+
+      <details>
+        <summary>Prerequisiti opzionali (salta se conosci già prodotto scalare e softmax)</summary>
+        <div class="details-body">
+          <p><strong>Vettore (embedding):</strong> una lista ordinata di numeri che rappresenta un token nello spazio del modello, ad esempio <code>[1.2, 0.9]</code>.</p>
+          <p><strong>Prodotto scalare (<code>q · k</code>):</strong> moltiplica i numeri nella stessa posizione e somma. È grande quando due vettori puntano nella stessa direzione, negativo quando sono opposti.</p>
+          <p><strong>Softmax:</strong> trasforma una lista di punteggi reali in pesi positivi che sommano esattamente a <code>1.00</code> (100%), amplificando i punteggi più alti.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- LAYER 2: CONCRETE EXAMPLE FIRST + ANALOGY -->
+    <section id="layer-analogy" class="layer" data-layer="analogy" aria-labelledby="h-analogy">
+      <div class="layer-head">
+        <span class="layer-num" aria-hidden="true">02</span>
+        <h2 id="h-analogy">Esempio concreto prima della teoria</h2>
+      </div>
+
+      <p>Prendi la frase <strong>"Il gatto stanco dorme"</strong>. Per capire davvero chi sta compiendo l'azione, il token <code>dorme</code> deve raccogliere contesto da <code>gatto</code> e <code>stanco</code>, ignorando quasi del tutto <code>Il</code>.</p>
+
+      <p>Assegniamo a ogni token tre piccoli vettori 2D (<code>d_k = 2</code>): una <strong>Query</strong> (cosa cerco), una <strong>Key</strong> (cosa offro come etichetta) e un <strong>Value</strong> (l'informazione che trasferisco).</p>
+
+      <div class="card">
+        <span class="badge badge-computed">Esempio verificato (d_k = 2)</span>
+        <h3>Un giro completo per il token "dorme"</h3>
+        <p>La query di <code>dorme</code> è <code>q = [1.2, 0.9]</code>. Calcolando <code>(q · k) / √2</code> contro tutte le 4 chiavi e applicando <code>softmax</code>, otteniamo pesi reali: <code>stanco 41.6%</code>, <code>gatto 32.3%</code>, <code>dorme 20.7%</code>, <code>Il 5.4%</code>.</p>
+        <p>Il nuovo vettore di <code>dorme</code> è la somma pesata dei 4 <code>Value</code>: <code>[0.635, 0.572]</code>. Ora <code>dorme</code> porta dentro di sé sia il soggetto sia il suo stato.</p>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <span class="badge badge-analogy">Analogia</span>
+          <h3>Un dizionario "morbido" (Soft Lookup)</h3>
+          <p>In un dizionario Python (<code>dict[key]</code>) una query corrisponde a <strong>una sola</strong> chiave esatta. Nella Self-Attention la corrispondenza è sfumata: la query assegna una percentuale a tutte le chiavi e mescola i loro valori in proporzione.</p>
+        </div>
+
+        <div class="callout-limit">
+          <span class="badge badge-limit">Dove l'analogia si rompe</span>
+          <h3>Chiavi apprese, non etichette fisse</h3>
+          <p>In un database le chiavi sono fisse e scritte a mano. Nei Transformer le matrici <code>W_Q</code>, <code>W_K</code> e <code>W_V</code> si apprendono via backpropagation: i vettori non sono etichette leggibili come "soggetto", ma direzioni geometriche ad alta dimensione (es. <code>d_k = 64</code>).</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LAYER 3: REAL MECHANISM & OPERABLE VISUALS -->
+    <section id="layer-mechanism" class="layer" data-layer="mechanism" aria-labelledby="h-mechanism">
+      <div class="layer-head">
+        <span class="layer-num" aria-hidden="true">03</span>
+        <h2 id="h-mechanism">Come funziona davvero</h2>
+      </div>
+
+      <figure class="formula-bar" tabindex="0" role="region" aria-label="Formula della Scaled Dot-Product Attention: softmax di Q per K trasposta diviso radice quadrata di d con k, moltiplicato per V">
+        Attention(Q, K, V) = softmax( (Q · K<sup>T</sup>) / √d<sub>k</sub> ) · V
+      </figure>
+
+      <div class="steps-grid">
+        <div class="step-tile">
+          <div class="step-k">Passo 1</div>
+          <h3>Proiezione Q, K, V</h3>
+          <p>Ogni token <code>x</code> viene moltiplicato per tre matrici apprese: <code>Q = xW_Q</code>, <code>K = xW_K</code>, <code>V = xW_V</code>.</p>
+        </div>
+        <div class="step-tile">
+          <div class="step-k">Passo 2</div>
+          <h3>Affinità e scala</h3>
+          <p>Il prodotto scalare <code>q · k</code> misura la compatibilità; dividere per <code>√d_k</code> mantiene la varianza vicino a 1 sotto ipotesi di indipendenza.</p>
+        </div>
+        <div class="step-tile">
+          <div class="step-k">Passo 3</div>
+          <h3>Maschera e Softmax</h3>
+          <p>Nei decoder autoregressivi i token futuri ricevono <code>−∞</code>; poi <code>softmax</code> normalizza i pesi a somma 1.</p>
+        </div>
+        <div class="step-tile">
+          <div class="step-k">Passo 4</div>
+          <h3>Somma pesata dei Value</h3>
+          <p>Ogni vettore <code>v_j</code> viene scalato dal suo peso <code>w_j</code> e sommato nel nuovo stato contestuale.</p>
+        </div>
+      </div>
+
+      <!-- WIDGET 1: LIVE Q/K/V ATTENTION SANDBOX -->
+      <figure class="figure-panel" id="widget-attention">
+        <figcaption class="figure-header">
+          <h3 class="figure-title">Figura 1 · Laboratorio live Scaled Dot-Product (d<sub>k</sub> = 2)</h3>
+          <span class="badge badge-computed">Calcolato live</span>
+        </figcaption>
+        <div class="figure-body">
+          <div class="controls-bar">
+            <div class="controls-row" role="group" aria-label="Scegli il token Query">
+              <span class="control-label">Query:</span>
+              <button type="button" class="btn" data-q="0" aria-pressed="false">Il</button>
+              <button type="button" class="btn" data-q="1" aria-pressed="false">gatto</button>
+              <button type="button" class="btn" data-q="2" aria-pressed="false">stanco</button>
+              <button type="button" class="btn" data-q="3" aria-pressed="true">dorme</button>
+            </div>
+            <div class="controls-row">
+              <button type="button" class="btn" id="toggle-causal" aria-pressed="false">
+                <span>Attiva maschera causale</span>
+                <span class="state-pill" aria-hidden="true">OFF</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="svg-wrap" tabindex="0" role="region" aria-label="Diagramma dei pesi di attenzione">
+            <svg id="attn-svg" viewBox="0 0 680 206" role="img" aria-labelledby="attn-svg-title attn-svg-desc">
+              <title id="attn-svg-title">Pesi di Scaled Dot-Product Attention</title>
+              <desc id="attn-svg-desc">Pesi softmax dal token Query selezionato verso i quattro token della frase.</desc>
+            </svg>
+          </div>
+
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Tabella calcoli Scaled Dot-Product Attention">
+            <table>
+              <caption>Calcoli passo-passo per il token Query attivo</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Token Key</th>
+                  <th scope="col">Key k</th>
+                  <th scope="col" class="num">Dot (q·k)</th>
+                  <th scope="col" class="num">Scalato (/√2)</th>
+                  <th scope="col" class="num">Peso Softmax</th>
+                  <th scope="col">Value v</th>
+                </tr>
+              </thead>
+              <tbody id="attn-tbody" class="tabular"></tbody>
+            </table>
+          </div>
+
+          <div class="metrics-strip tabular">
+            <div class="metric-box">
+              <div class="metric-k">Query attiva</div>
+              <div class="metric-v" id="out-qvec">[1.2, 0.9]</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-k">Somma pesi</div>
+              <div class="metric-v" id="out-sum">100.0%</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-k">Output ∑ w_j·v_j</div>
+              <div class="metric-v" id="out-vec">[0.635, 0.572]</div>
+            </div>
+          </div>
+          <p class="live-note" id="attn-note" aria-live="polite"></p>
+        </div>
+      </figure>
+
+      <!-- WIDGET 2: SQRT(DK) SCALING & SOFTMAX SATURATION -->
+      <figure class="figure-panel" id="widget-scaling">
+        <figcaption class="figure-header">
+          <h3 class="figure-title">Figura 2 · Perché dividere per √d<sub>k</sub>?</h3>
+          <span class="badge badge-computed">Calcolato live</span>
+        </figcaption>
+        <div class="figure-body">
+          <p>Se le componenti di <code>q</code> e <code>k</code> sono variabili indipendenti con media 0 e varianza 1, il loro prodotto scalare ha varianza <code>d_k</code>. Senza dividere per <code>√d_k</code>, i punteggi esplodono e <code>softmax</code> satura verso <code>1.0</code>, azzerando i gradienti.</p>
+
+          <div class="range-wrap">
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="dk-slider">Dimensione d<sub>k</sub> (2–512)</label>
+                <output for="dk-slider" id="dk-val" class="range-output tabular">64</output>
+              </div>
+              <input type="range" id="dk-slider" min="2" max="512" step="2" value="64">
+            </div>
+            <button type="button" class="btn" id="toggle-scale" aria-pressed="false">
+              <span>Dividi per √d<sub>k</sub></span>
+              <span class="state-pill" aria-hidden="true">OFF</span>
+            </button>
+          </div>
+
+          <div class="svg-wrap" tabindex="0" role="region" aria-label="Grafico saturazione Softmax">
+            <svg id="scale-svg" viewBox="0 0 680 176" role="img" aria-labelledby="scale-svg-title scale-svg-desc">
+              <title id="scale-svg-title">Saturazione Softmax al variare di d_k</title>
+              <desc id="scale-svg-desc">Barre delle probabilità softmax con e senza divisione per radice di d_k.</desc>
+            </svg>
+          </div>
+
+          <div class="metrics-strip tabular">
+            <div class="metric-box">
+              <div class="metric-k">Fattore scala σ (√d_k)</div>
+              <div class="metric-v" id="scale-std">8.00×</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-k">Peso massimo (p_max)</div>
+              <div class="metric-v" id="scale-pmax">99.63%</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-k">Fattore gradiente p(1−p)</div>
+              <div class="metric-v" id="scale-grad">0.0037</div>
+            </div>
+          </div>
+          <p class="live-note" id="scale-note" aria-live="polite"></p>
+        </div>
+      </figure>
+
+      <!-- X-VS-Y COMPARISON TABLE (Vaswani et al. 2017, Table 1) -->
+      <h3 id="h-compare">Confronto diretto: Self-Attention vs RNN vs Convoluzione</h3>
+      <p>Prime 3 righe dalla Tabella 1 di Vaswani et al. (2017) per sequenza <code>n</code>, dimensione <code>d</code> e kernel <code>k</code>; quarta riga sintesi dei trade-off della Sez. 4.</p>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="h-compare">
+        <table aria-labelledby="h-compare">
+          <thead>
+            <tr>
+              <th scope="col">Criterio</th>
+              <th scope="col">Self-Attention</th>
+              <th scope="col">RNN / LSTM</th>
+              <th scope="col">Convoluzione 1D</th>
+            </tr>
+          </thead>
+          <tbody class="tabular">
+            <tr>
+              <th scope="row">Complessità per layer</th>
+              <td><code>O(n² · d)</code></td>
+              <td><code>O(n · d²)</code></td>
+              <td><code>O(k · n · d²)</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Operazioni sequenziali</th>
+              <td><code>O(1)</code> (parallelo)</td>
+              <td><code>O(n)</code> (un token alla volta)</td>
+              <td><code>O(1)</code> (parallelo)</td>
+            </tr>
+            <tr>
+              <th scope="row">Distanza massima tra token</th>
+              <td><code>O(1)</code> (connessione diretta)</td>
+              <td><code>O(n)</code> (degrada su testi lunghi)</td>
+              <td><code>O(log_k n)</code> (dilatata) / <code>O(n/k)</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Punto debole principale</th>
+              <td>Costo quadratico su contesti lunghi</td>
+              <td>Impossibile parallelizzare lungo <code>n</code></td>
+              <td>Servono molti layer per contesto globale</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details>
+        <summary>Approfondimento: Multi-Head Attention e maschera causale nei decoder</summary>
+        <div class="details-body">
+          <p><strong>Multi-Head Attention:</strong> invece di un solo spazio da <code>d_model = 512</code>, il Transformer base (2017) usa <code>h = 8</code> teste parallele da <code>d_k = d_v = 64</code> ciascuna. Ogni testa può specializzarsi su relazioni diverse (sintassi, coreferenza, prossimità) mantenendo un costo computazionale simile a una testa singola a dimensione piena.</p>
+          <p><strong>Causal Masking:</strong> nei modelli autoregressivi (decoder e LLM moderni) si somma una matrice triangolare con <code>−∞</code> sopra la diagonale prima della <code>softmax</code>. Così il token in posizione <code>i</code> non può mai sbirciare il token <code>i + 1</code> durante l'addestramento parallelo.</p>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <!-- VERIFICATION LEDGER (Top-level contentinfo landmark) -->
+  <div class="footer-shell">
+    <footer class="verification-ledger" data-mxplain="verification" aria-labelledby="h-ledger">
+      <div class="ledger-top">
+        <h2 class="ledger-title" id="h-ledger">Registro di verifica (mxplain-verify)</h2>
+        <span class="badge badge-verified">Verificato</span>
+      </div>
+      <div class="ledger-meta tabular">
+        <span>Verificate: 9</span>
+        <span>Corrette: 2</span>
+        <span>Rimosse: 0</span>
+        <span>Non verificabili: 0</span>
+        <span>Audit: 2026-11-30</span>
+      </div>
+      <div class="ledger-badges">
+        <span>Badge usati:</span>
+        <span class="badge badge-verified">Verificato</span>
+        <span class="badge badge-analogy">Analogia</span>
+        <span class="badge badge-computed">Calcolato live</span>
+        <span class="badge badge-limit">Limite</span>
+      </div>
+      <ul class="ledger-sources">
+        <li>Vaswani et al. (2017), <em lang="en">Attention Is All You Need</em>, NIPS 2017 (oggi NeurIPS, arXiv:1706.03762): Sez. 3.2 (Eq. 1, Nota 4 su varianza <code>d_k</code> con componenti indipendenti, Multi-Head <code>h=8, d_k=64</code>) e Sez. 4 (Tabella 1 complessità).</li>
+        <li>Aritmetica dei 4 token, maschera causale e curva di saturazione <code>softmax</code> verificati numericamente in Python e allineati 1:1 al codice JS inline.</li>
+      </ul>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // Theme toggle + progress bar + active layer indicator
+      const root = document.documentElement;
+      const btn = document.getElementById('theme-toggle');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      let stored = null;
+      try { stored = localStorage.getItem('mxplain-theme'); } catch (_) {}
+
+      const applyTheme = (theme) => {
+        const isDark = theme === 'dark';
+        if (isDark) {
+          root.setAttribute('data-theme', 'dark');
+        } else {
+          root.removeAttribute('data-theme');
+        }
+        if (btn) btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      };
+      applyTheme(stored || (prefersDark ? 'dark' : 'light'));
+
+      if (btn) {
+        btn.addEventListener('click', () => {
+          const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          applyTheme(next);
+          try { localStorage.setItem('mxplain-theme', next); } catch (_) {}
+        });
+      }
+
+      const bar = document.getElementById('reading-progress');
+      const navLinks = Array.from(document.querySelectorAll('.layer-nav a[data-nav]'));
+      const sections = navLinks.map((a) => document.getElementById(a.dataset.nav)).filter(Boolean);
+
+      const setActiveNav = (id) => {
+        navLinks.forEach((a) => {
+          if (a.dataset.nav === id) {
+            a.setAttribute('aria-current', 'location');
+          } else {
+            a.removeAttribute('aria-current');
+          }
+        });
+      };
+
+      navLinks.forEach((a) => {
+        a.addEventListener('click', () => setActiveNav(a.dataset.nav));
+      });
+
+      const updateScroll = () => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
+        if (bar) bar.style.width = pct.toFixed(1) + '%';
+
+        if (sections.length) {
+          if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 24) {
+            setActiveNav(sections[sections.length - 1].id);
+            return;
+          }
+          const offset = 120;
+          let activeId = sections[0].id;
+          for (const sec of sections) {
+            if (sec.getBoundingClientRect().top <= offset) {
+              activeId = sec.id;
+            }
+          }
+          setActiveNav(activeId);
+        }
+      };
+
+      window.addEventListener('scroll', updateScroll, { passive: true });
+      updateScroll();
+    })();
+
+    (() => {
+      // Widget 1: Exact Scaled Dot-Product Attention (d_k = 2)
+      const TOKENS = ['Il', 'gatto', 'stanco', 'dorme'];
+      const Q = [[0.2, 0.1], [1.1, 0.3], [1.3, 0.9], [1.2, 0.9]];
+      const K = [[-0.4, -0.2], [1.4, 0.2], [1.1, 1.0], [0.2, 1.1]];
+      const V = [[0.0, 0.0], [1.0, 0.1], [0.7, 0.8], [0.1, 1.0]];
+      const SCALE = Math.sqrt(2);
+
+      let activeQ = 3;
+      let causal = false;
+
+      const root = document.getElementById('widget-attention');
+      if (!root) return;
+      const svg = document.getElementById('attn-svg');
+      const tbody = document.getElementById('attn-tbody');
+      const outQ = document.getElementById('out-qvec');
+      const outSum = document.getElementById('out-sum');
+      const outVec = document.getElementById('out-vec');
+      const note = document.getElementById('attn-note');
+      const qBtns = Array.from(root.querySelectorAll('button[data-q]'));
+      const causalBtn = document.getElementById('toggle-causal');
+      const causalPill = causalBtn ? causalBtn.querySelector('.state-pill') : null;
+
+      const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+
+      const compute = (qi, useCausal) => {
+        const q = Q[qi];
+        const raw = K.map((k) => dot(q, k));
+        const scaled = raw.map((d, j) => (useCausal && j > qi ? -Infinity : d / SCALE));
+        const maxVal = Math.max(...scaled);
+        const exps = scaled.map((s) => (s === -Infinity ? 0 : Math.exp(s - maxVal)));
+        const sumExp = exps.reduce((acc, x) => acc + x, 0);
+        const weights = exps.map((e) => e / sumExp);
+        const out = [0, 1].map((c) => weights.reduce((acc, w, j) => acc + w * V[j][c], 0));
+        return { q, raw, scaled, weights, out };
+      };
+
+      const render = () => {
+        const res = compute(activeQ, causal);
+        qBtns.forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.q) === activeQ ? 'true' : 'false'));
+        causalBtn.setAttribute('aria-pressed', causal ? 'true' : 'false');
+        if (causalPill) causalPill.textContent = causal ? 'ON' : 'OFF';
+
+        // Symmetric coordinates centered in 680x206 viewBox (midpoint 340)
+        const xs = [100, 260, 420, 580];
+        const qx = xs[activeQ];
+        const parts = [];
+
+        res.weights.forEach((w, j) => {
+          const tx = xs[j];
+          const masked = causal && j > activeQ;
+          if (masked) return;
+          const strokeW = Math.max(1.8, w * 9).toFixed(2);
+          const opacity = (0.78 + w * 0.22).toFixed(2);
+          if (j === activeQ) {
+            parts.push(
+              `<path d="M ${qx - 18} 92 C ${qx - 28} 26, ${qx + 28} 26, ${qx + 18} 92" fill="none" stroke="var(--accent)" stroke-width="${strokeW}" stroke-opacity="${opacity}"/>`
+            );
+          } else {
+            const mid = (qx + tx) / 2;
+            const lift = 64 - Math.abs(j - activeQ) * 20;
+            parts.push(
+              `<path d="M ${qx} 92 Q ${mid} ${lift}, ${tx} 92" fill="none" stroke="var(--accent)" stroke-width="${strokeW}" stroke-opacity="${opacity}"/>`
+            );
+          }
+          parts.push(`<circle cx="${tx}" cy="92" r="3.5" fill="var(--accent)"/>`);
+        });
+
+        TOKENS.forEach((tok, j) => {
+          const x = xs[j];
+          const w = res.weights[j];
+          const isQ = j === activeQ;
+          const masked = causal && j > activeQ;
+          const fill = isQ ? 'var(--accent-soft)' : 'var(--surface-subtle)';
+          const stroke = isQ ? 'var(--accent)' : 'var(--border-strong)';
+          const textFill = masked ? 'var(--ink-muted)' : (isQ ? 'var(--accent-ink)' : 'var(--ink)');
+
+          parts.push(`<rect x="${x - 54}" y="92" width="108" height="40" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${isQ ? 2 : 1}"/>`);
+          parts.push(`<text x="${x}" y="117" text-anchor="middle" fill="${textFill}" font-family="var(--font-mono)" font-size="14" font-weight="${isQ ? 700 : 500}">${tok}</text>`);
+
+          const barW = 100;
+          const fillW = Math.round(barW * w);
+          parts.push(`<rect x="${x - 50}" y="146" width="${barW}" height="12" rx="4" fill="var(--surface-subtle)" stroke="var(--border-strong)" stroke-width="1"/>`);
+          if (!masked && fillW > 0) {
+            parts.push(`<rect x="${x - 50}" y="146" width="${fillW}" height="12" rx="4" fill="var(--accent)"/>`);
+          }
+          const pctLabel = masked ? 'MASK (−∞)' : (w * 100).toFixed(1) + '%';
+          parts.push(`<text x="${x}" y="182" text-anchor="middle" fill="${masked ? 'var(--badge-limit-ink)' : 'var(--ink)'}" font-family="var(--font-mono)" font-size="13" font-weight="600">${pctLabel}</text>`);
+        });
+
+        const summaryPairs = TOKENS.map((t, j) => `${t} ${causal && j > activeQ ? 'mascherato 0%' : (res.weights[j] * 100).toFixed(1) + '%'}`).join(', ');
+        const svgHeader = `<title id="attn-svg-title">Pesi di Scaled Dot-Product Attention</title><desc id="attn-svg-desc">Pesi di attenzione per Query "${TOKENS[activeQ]}": ${summaryPairs}.</desc>`;
+        svg.innerHTML = svgHeader + parts.join('');
+
+        tbody.innerHTML = TOKENS.map((tok, j) => {
+          const masked = causal && j > activeQ;
+          const scText = masked ? '−∞' : res.scaled[j].toFixed(3);
+          const wText = masked ? '0.0%' : (res.weights[j] * 100).toFixed(1) + '%';
+          return `<tr>
+            <th scope="row">${tok}${j === activeQ ? ' (Query)' : ''}</th>
+            <td>[${K[j][0].toFixed(1)}, ${K[j][1].toFixed(1)}]</td>
+            <td class="num">${res.raw[j].toFixed(2)}</td>
+            <td class="num">${scText}</td>
+            <td class="num"><strong>${wText}</strong></td>
+            <td>[${V[j][0].toFixed(1)}, ${V[j][1].toFixed(1)}]</td>
+          </tr>`;
+        }).join('');
+
+        outQ.textContent = `[${res.q[0].toFixed(1)}, ${res.q[1].toFixed(1)}]`;
+        const sumPct = res.weights.reduce((a, b) => a + b, 0) * 100;
+        outSum.textContent = sumPct.toFixed(1) + '%';
+        outVec.textContent = `[${res.out[0].toFixed(3)}, ${res.out[1].toFixed(3)}]`;
+
+        const bestIdx = res.weights.reduce((best, val, idx, arr) => (val > arr[best] ? idx : best), 0);
+        if (causal && activeQ === TOKENS.length - 1) {
+          note.textContent = `Maschera causale attiva: "${TOKENS[activeQ]}" è l'ultimo token, quindi non ha token futuri da oscurare. Seleziona "Il" o "gatto" per vedere i token futuri andare a −∞ (0.0%).`;
+        } else if (causal) {
+          note.textContent = `Con maschera causale attiva, "${TOKENS[activeQ]}" vede solo i token fino alla propria posizione: il peso massimo va a "${TOKENS[bestIdx]}" (${(res.weights[bestIdx] * 100).toFixed(1)}%).`;
+        } else {
+          note.textContent = `Senza maschera (encoder), "${TOKENS[activeQ]}" assegna il peso maggiore a "${TOKENS[bestIdx]}" (${(res.weights[bestIdx] * 100).toFixed(1)}%) e combina i Value nel vettore [${res.out[0].toFixed(3)}, ${res.out[1].toFixed(3)}].`;
+        }
+      };
+
+      qBtns.forEach((b) => b.addEventListener('click', () => { activeQ = Number(b.dataset.q); render(); }));
+      causalBtn.addEventListener('click', () => { causal = !causal; render(); });
+      render();
+    })();
+
+    (() => {
+      // Widget 2: Why divide by sqrt(d_k)? Softmax saturation simulator
+      const BASE_Z = [0.85, 0.15, -0.40, -0.90];
+      const LABELS = ['Token A', 'Token B', 'Token C', 'Token D'];
+
+      const slider = document.getElementById('dk-slider');
+      const dkVal = document.getElementById('dk-val');
+      const toggleBtn = document.getElementById('toggle-scale');
+      const scalePill = toggleBtn ? toggleBtn.querySelector('.state-pill') : null;
+      const svg = document.getElementById('scale-svg');
+      const stdEl = document.getElementById('scale-std');
+      const pmaxEl = document.getElementById('scale-pmax');
+      const gradEl = document.getElementById('scale-grad');
+      const noteEl = document.getElementById('scale-note');
+      if (!slider || !svg) return;
+
+      let applyScale = false;
+      let liveTimer = null;
+
+      const softmax = (xs) => {
+        const m = Math.max(...xs);
+        const ex = xs.map((x) => Math.exp(x - m));
+        const s = ex.reduce((a, b) => a + b, 0);
+        return ex.map((e) => e / s);
+      };
+
+      const render = (announceImmediate) => {
+        const dk = Number(slider.value);
+        dkVal.textContent = String(dk);
+        slider.setAttribute('aria-valuetext', `dimensione ${dk}`);
+        toggleBtn.setAttribute('aria-pressed', applyScale ? 'true' : 'false');
+        if (scalePill) scalePill.textContent = applyScale ? 'ON' : 'OFF';
+
+        const mult = applyScale ? 1 : Math.sqrt(dk);
+        const scores = BASE_Z.map((z) => z * mult);
+        const probs = softmax(scores);
+        const pmax = Math.max(...probs);
+        const grad = pmax * (1 - pmax);
+
+        stdEl.textContent = mult.toFixed(2) + '×';
+        pmaxEl.textContent = (pmax * 100).toFixed(2) + '%';
+        gradEl.textContent = grad.toFixed(4);
+
+        const parts = [];
+        const maxBarW = 340;
+        probs.forEach((p, idx) => {
+          const y = 16 + idx * 40;
+          const bw = Math.max(3, Math.round(p * maxBarW));
+          const saturated = !applyScale && p > 0.95;
+          const barColor = saturated ? 'var(--badge-limit-ink)' : 'var(--accent)';
+          const tag = saturated ? ' · saturo' : '';
+          parts.push(`<text x="12" y="${y + 18}" fill="var(--ink)" font-family="var(--font-mono)" font-size="13" font-weight="600">${LABELS[idx]}</text>`);
+          parts.push(`<rect x="92" y="${y + 2}" width="${maxBarW}" height="22" rx="4" fill="var(--surface-subtle)" stroke="var(--border-strong)" stroke-width="1"/>`);
+          parts.push(`<rect x="92" y="${y + 2}" width="${bw}" height="22" rx="4" fill="${barColor}"/>`);
+          parts.push(`<text x="446" y="${y + 18}" fill="${saturated ? 'var(--badge-limit-ink)' : 'var(--ink)'}" font-family="var(--font-mono)" font-size="13" font-weight="600">${(p * 100).toFixed(2)}% (z=${scores[idx].toFixed(1)})${tag}</text>`);
+        });
+        const ariaSummary = LABELS.map((l, i) => `${l} ${(probs[i] * 100).toFixed(2)}%`).join(', ');
+        const scaleHeader = `<title id="scale-svg-title">Saturazione Softmax al variare di d_k</title><desc id="scale-svg-desc">Probabilità softmax per d_k=${dk} (${applyScale ? 'scalato' : 'non scalato'}): ${ariaSummary}.</desc>`;
+        svg.innerHTML = scaleHeader + parts.join('');
+
+        let msg = '';
+        if (applyScale) {
+          msg = `Con /√${dk}, il fattore di scala teorico σ resta 1.00× e il fattore di gradiente p(1−p) rimane stabile a ${grad.toFixed(4)} a qualsiasi dimensione.`;
+        } else if (pmax > 0.95) {
+          msg = `Saturazione a d_k=${dk}: senza /√d_k il token dominante assorbe il ${(pmax * 100).toFixed(2)}% e il gradiente crolla a ${grad.toFixed(4)}.`;
+        } else {
+          msg = `A d_k=${dk} la crescita √d_k è ancora moderata (${mult.toFixed(2)}×). Prova a spostare lo slider verso 64 o 512.`;
+        }
+
+        clearTimeout(liveTimer);
+        if (announceImmediate) {
+          noteEl.textContent = msg;
+        } else {
+          liveTimer = setTimeout(() => { noteEl.textContent = msg; }, 180);
+        }
+      };
+
+      slider.addEventListener('input', () => render(false));
+      slider.addEventListener('change', () => render(true));
+      toggleBtn.addEventListener('click', () => { applyScale = !applyScale; render(true); });
+      render(true);
+    })();
+  </script>
+</body>
+</html>
