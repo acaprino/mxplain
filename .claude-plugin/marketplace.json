@@ -1,0 +1,17 @@
+{
+  "name": "mxplain",
+  "owner": {
+    "name": "Muro contributors"
+  },
+  "metadata": {
+    "description": "MXplain, installed from this folder"
+  },
+  "plugins": [
+    {
+      "name": "mxplain",
+      "source": "./mxplain/adapters/claude-code",
+      "description": "MXplain \u2014 unified multi-host coordinator plugin",
+      "version": "0.1.0"
+    }
+  ]
+}

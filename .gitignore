@@ -1,6 +1,7 @@
-.mpilot/
-__pycache__/
+# Anchored on purpose: mxplain/ is the plugin and every one of its files is published, whatever its name.
+/.pytest_cache/
+/tests/__pycache__/
+/skills/mxplain/scripts/__pycache__/
 *.pyc
-.pytest_cache/
 .DS_Store
 Thumbs.db

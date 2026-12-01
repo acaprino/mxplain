@@ -1,85 +1,95 @@
-# mxplain
+# MXplain
 
-Portable multi-platform AI agent plugin for verified, technical-minimalist interactive HTML explainers.
+Verified, technical-minimalist interactive HTML explainers packaged as a [Muro](https://github.com/acaprino/muro) project (`.mp`), ready to install on **Claude Code**, **Codex**, **Gemini CLI**, **Antigravity**, and other Muro-supported hosts.
 
-Turns **any bug fix, code change, codebase mechanism, concept, paper, or technical process** into a single, offline-ready, **technical-minimalist interactive HTML explainer** — tailored for vibecoding with upfront feature/impact context, Feynman progressive depth, ADHD-friendly rhythm, operable diagrams, X-vs-Y comparisons, and a mandatory claim-by-claim anti-hallucination gate.
+Turns **any bug fix, code change, codebase mechanism, concept, paper, or technical process** into a single, offline-ready, **technical-minimalist interactive HTML explainer** — with upfront feature/impact context, Feynman progressive depth, ADHD-friendly rhythm, operable inline SVG/Canvas visuals, X-vs-Y comparisons, natural de-AI prose, and a mandatory claim-by-claim anti-hallucination gate.
 
-## What Is Inside
+## Install
 
-| Component | Path | Purpose |
+### Claude Code
+
+```sh
+claude plugin marketplace add acaprino/mxplain
+claude plugin install mxplain@mxplain
+```
+
+*(For a local checkout: `claude plugin marketplace add <path-to-mxplain>` + `claude plugin install mxplain@mxplain`, or one session via `claude --plugin-dir <path-to-mxplain>/mxplain/adapters/claude-code`.)*
+
+### Codex
+
+```sh
+codex plugin marketplace add acaprino/mxplain
+codex plugin add mxplain@mxplain
+```
+
+*(For a local checkout: `codex plugin marketplace add <path-to-mxplain>` + `codex plugin add mxplain@mxplain`.)*
+
+### Gemini CLI
+
+Uses `gemini-extension.json` and root `skills/` auto-discovery:
+
+```sh
+gemini extensions install https://github.com/acaprino/mxplain
+```
+
+*(Or link a local clone: `gemini extensions link <path-to-mxplain>`.)*
+
+### Antigravity (`agy` / `~/.gemini/config`)
+
+```sh
+agy plugin install <path-to-mxplain>/mxplain/adapters/antigravity
+```
+
+### Muro Desktop & Other Harnesses
+
+- **Muro desktop:** **Sync -> Add plugin** -> `https://github.com/acaprino/mxplain` (or choose `mxplain.mp` locally).
+- **OpenCode, Pi, Hermes, VS Code Copilot:** follow `mxplain/adapters/<harness>/INSTALL.md` or run `muro project extract mxplain.mp --harness <harness> --out <dir>`.
+
+## What Is Inside (`0.1.0`)
+
+`mxplain.mp` is the single Muro source of truth (pinned to `acaprino/mxplain@v0.0.1`, MIT, zero always-on session text, zero active hooks). Pushing `mxplain.mp` to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml) to validate, rebuild `mxplain/`, regenerate `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, and `releases/<tag>.md`, and publish the GitHub Release (`mxplain-v<version>`).
+
+| Capability | Discovery Entry | Purpose |
 | :--- | :--- | :--- |
-| **Core Explainer** | [`skills/mxplain/SKILL.md`](skills/mxplain/SKILL.md) | Explains concepts, papers, articles, PDFs, and processes as verified single-file interactive HTML |
-| **Codebase Explainer** | [`skills/mxplain-codebase/SKILL.md`](skills/mxplain-codebase/SKILL.md) | Traces real repositories and execution paths with verified `file:line` citations and interactive steppers |
-| **Anti-Hallucination Gate** | [`skills/mxplain-verify/SKILL.md`](skills/mxplain-verify/SKILL.md) | Audits every factual claim, formula, JS simulation, and code quote against primary sources; fixes or cuts errors |
-| **HTML Validator** | [`skills/mxplain/scripts/validate_explainer.py`](skills/mxplain/scripts/validate_explainer.py) | Zero-dependency Python check for self-containment, ADHD chunking, a11y, layers, and inline JS syntax |
-| **Live Example** | [`examples/transformer-attention.html`](examples/transformer-attention.html) | Interactive showcase explaining Transformer Scaled Dot-Product & Multi-Head Attention (in Italian) |
+| **`html-explainer`** | `mxplain-explain` | Turns concepts, papers, articles, PDFs, processes, or codebase traces into verified single-file interactive HTML + natural prose + `validate_explainer.py` check |
+| **`codebase-explainer`** | `mxplain-codebase` | Traces bug fixes, diffs, modules, and repositories hop by hop with verified `file:line` citations, verbatim snippets, and failure edges |
+| **`explainer-verify`** | `mxplain-verify` | Claim-by-claim anti-hallucination quality gate auditing facts, formulas, interactive JS math parity, analogies, and code references |
+
+- **Offline Guide:** [`mxplain/GUIDE.html`](mxplain/GUIDE.html)
+- **Live Example:** [`examples/transformer-attention.html`](examples/transformer-attention.html) (Transformer Scaled Dot-Product & Multi-Head Attention, in Italian)
+- **Gemini CLI Extension:** [`gemini-extension.json`](gemini-extension.json) + [`skills/`](skills/)
 
 ## Design Invariants
 
-1. **Context First + 3-Layer Feynman Ladder:** `01 Context, Impact & 2-Line Core` (impacted feature, root cause / problem, blast radius) -> `02 Concrete Example + Analogy (with breakdown limit)` -> `03 Real Mechanism + Operable Visual + X-vs-Y Table`.
-2. **Editorial SVG Craft (Zero Mermaid Slop):** Hand-crafted inline SVGs on a 4px grid (`<= 9` nodes, `1–2` focal accents, rounded orthogonal connectors, **Architecture Delta** `Before · Changes · After` for refactors/bug fixes, and `<title>`/`<desc>` Accessible SVG contract — principles adapted from `cathrynlavery/diagram-design`, MIT).
-3. **ADHD-Friendly Rhythm:** Concrete example *before* abstract theory, paragraphs capped at <= 75 words, visible groups <= 5 items, collapsible `<details>` for prerequisites and deep math, sticky progress bar and jump links.
-4. **Fixed Technical Minimalist UI:** Clean interactive-docs aesthetic, light/dark toggle, WCAG AA contrast, zero external CDNs or fonts, `tabular-nums`, keyboard `:focus-visible`, and `prefers-reduced-motion`.
-5. **Zero Unverified Claims + Natural Prose:** Every explainer passes through `mxplain-verify` (claim-by-claim audit) followed by a de-AI natural prose pass (`skills/mxplain/references/prose-humanize.md`, inspired by `acaprino/text-humanizer`) that removes robotic phrasing while keeping ADHD scannability and 100% factual fidelity.
-6. **Output Language Matches the Prompt:** Skill instructions are in English for cross-model reliability; generated HTML pages match the language the user writes in.
+1. **Context First + 3-Layer Feynman Ladder:** `01 Context, Impact & 2-Line Core` -> `02 Concrete Example + Analogy (with breakdown limit)` -> `03 Real Mechanism + Operable Visual + X-vs-Y Table`.
+2. **Editorial SVG Craft (Zero Mermaid Slop):** Hand-crafted inline SVGs on a 4px grid (`<= 9` nodes, `1–2` focal accents, rounded orthogonal connectors, **Architecture Delta** `Before · Changes · After`, and `<title>`/`<desc>` Accessible SVG contract).
+3. **ADHD-Friendly Rhythm:** Concrete example before abstract theory, paragraphs capped at `<= 75` words, visible groups `<= 5` items, collapsible `<details>` for prerequisites and deep math, sticky progress bar and jump links.
+4. **Fixed Technical Minimalist UI:** Clean interactive-docs aesthetic, light/dark toggle, WCAG AA contrast, zero external CDNs or fonts, `tabular-nums`, `:focus-visible`, and `prefers-reduced-motion`.
+5. **Zero Unverified Claims + Natural Prose:** Mandatory `explainer-verify` audit followed by the de-AI natural prose pass (`prose-humanize.md`) and `validate_explainer.py`.
+6. **Output Language Matches the Prompt:** Skill instructions stay in English; generated HTML pages match the user's language.
 
-## Installation
+## Changing & Releasing MXplain
 
-Install or clone this repository into a folder named `mxplain` so host plugin discovery matches the manifest name.
+Open `mxplain.mp` in Muro, update the project there, and release:
 
-### Antigravity
-Install directly with the Antigravity CLI (recommended — stages cleanly without dev files):
-
-```bash
-agy plugin install /path/to/mxplain
+```sh
+muro project release mxplain.mp
 ```
 
-Or link/copy manually into `~/.gemini/config/plugins/mxplain`:
-
-```bash
-# macOS / Linux
-ln -s /path/to/mxplain ~/.gemini/config/plugins/mxplain
-```
-
-```powershell
-# Windows PowerShell
-New-Item -ItemType SymbolicLink -Path "$env:USERPROFILE\.gemini\config\plugins\mxplain" -Target "<path-to-mxplain>"
-```
-
-*(Note: `commands/*.md` exposes slash commands for Claude Code; Antigravity activates `mxplain`, `mxplain-codebase`, and `mxplain-verify` via progressive skill discovery.)*
-
-### Claude Code
-Install as a local plugin or marketplace entry (uses `.claude-plugin/plugin.json`, `skills/`, and `commands/`):
-
-```bash
-claude --plugin-dir /path/to/mxplain
-```
-
-Slash commands exposed in Claude Code:
-- `/mxplain:explain <topic, URL, or file>`
-- `/mxplain:codebase <repo path or mechanism>`
-- `/mxplain:verify <explainer.html> [source]`
-
-### Gemini CLI
-Uses `gemini-extension.json` + Agent Skills auto-discovery:
-
-```bash
-gemini extensions link /path/to/mxplain
-```
-
-### Codex / Cursor / OpenCode / Any `agentskills.io` Host
-Copy or symlink the three skill directories into `.agents/skills/` (project) or `~/.agents/skills/` (global):
-
-```bash
-cp -r /path/to/mxplain/skills/* ~/.agents/skills/
-```
+Do not edit `mxplain/`, `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, or `releases/` by hand: the next release replaces them from `mxplain.mp`.
 
 ## Verification & Tests
 
-Run the unit test suite and plugin validator (Python 3 standard library only; Node.js optional for JS syntax checks):
+Run the local test suite (Python 3 stdlib; Node.js optional for JS syntax checks):
 
-```bash
+```sh
 python -m unittest discover -s tests -v
-python scripts/validate_plugin.py .
 python skills/mxplain/scripts/validate_explainer.py examples/transformer-attention.html
+```
+
+Run with an unpacked `mxplain.mp` (as GitHub Actions `project-store.yml` does):
+
+```sh
+PYTHONPATH=$MURO python -m muro project unpack mxplain.mp --out <folder>
+MURO_ROOT=$MURO MURO_PROJECT=<folder> python -m pytest -q tests
 ```

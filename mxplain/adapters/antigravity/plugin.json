@@ -1,0 +1,9 @@
+{
+  "name": "mxplain",
+  "displayName": "MXplain",
+  "version": "0.1.0",
+  "description": "MXplain — unified multi-host coordinator plugin",
+  "author": {
+    "name": "Muro contributors"
+  }
+}

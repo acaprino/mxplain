@@ -1,0 +1,6 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mxplain",
+  "version": "0.1.0",
+  "description": "MXplain \u2014 unified multi-host coordinator plugin"
+}

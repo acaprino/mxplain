@@ -1,0 +1,56 @@
+---
+id: html-explainer
+role: explainer-author
+when: —
+after: []
+reads: ["codebase_trace"]
+needs: [{"capability":"codebase-explainer","label":"When explaining source code","when":"The request explains a bug fix, PR/diff, repository overview, module, or execution flow in real source code.","reason":"Codebase explainers must ground every claim, diagram, and snippet in verified file:line traces before HTML assembly."}]
+outputs: ["explainer_html"]
+checks: ["layers_and_context_complete", "self_contained_minimalist_ui", "operable_visual_and_table", "natural_prose_fidelity", "validator_passes"]
+intents: [{"id":"mxplain.explain-concept","description":"Explain an abstract concept, algorithm, protocol, or technical process as a verified, offline single-file interactive HTML page.","excludes":["Short plain-text chat summaries not asking for an explainer page","Standalone fact-checking of an already built HTML explainer"]},{"id":"mxplain.explain-document","description":"Turn a research paper, article, PDF, RFC, or transcript into a pedagogical single-file interactive HTML explainer re-ordered for comprehension.","excludes":["Translating or editing a document without building an interactive HTML explainer","Standalone fact-checking of an already built HTML explainer"]},{"id":"mxplain.explain-code","description":"Assemble a single-file technical-minimalist interactive HTML explainer for a bug fix, diff, codebase overview, or code mechanism from a grounded codebase trace.","excludes":["Explaining non-code concepts or papers","Standalone fact-checking of an existing HTML explainer"]}]
+intent_checks: {"mxplain.explain-concept":["layers_and_context_complete","self_contained_minimalist_ui","operable_visual_and_table","natural_prose_fidelity","validator_passes"],"mxplain.explain-document":["layers_and_context_complete","self_contained_minimalist_ui","operable_visual_and_table","natural_prose_fidelity","validator_passes"],"mxplain.explain-code":["layers_and_context_complete","self_contained_minimalist_ui","operable_visual_and_table","natural_prose_fidelity","validator_passes"]}
+tools: [{"name":"file-read","purpose":"Read primary sources, starter HTML template, reference playbooks, and recorded codebase traces","required":true},{"name":"file-write","purpose":"Write the self-contained HTML explainer file into the workspace","required":true},{"name":"shell-exec","purpose":"Run validate_explainer.py (Python 3 stdlib; optional Node.js for inline JS syntax checks)","required":true}]
+hooks: []
+conflicts: []
+resumable: true
+---
+
+# Interactive HTML Explainer
+
+Turn any concept, paper, article, PDF, process, bug fix, or grounded codebase trace into a single, offline-ready, technical-minimalist interactive HTML page in the user's language.
+
+## Behavior
+
+1. Open `<package_root>/scripts/mxplain-skills/skills/mxplain/SKILL.source.md` and read the source references needed for the task:
+   - `references/source-modes.md` (concept, paper/PDF, process/architecture, vibecoding bug fix, codebase)
+   - `references/pedagogy-adhd.md` (3-layer Feynman ladder + ADHD writing and layout rules)
+   - `references/design-system.md` and `references/interactive-patterns.md` (fixed technical-minimalist UI, 4px SVG grid, max 9 nodes / 12 connectors / 1–2 accents, Accessible SVG `<title>` + `<desc>`, zero Mermaid slop, Architecture Delta or live calculators)
+   - `assets/starter-template.html` as the structural starting point.
+2. Match the output HTML language (prose, labels, interactive controls, verification footer) to the user's request. Never add classroom quizzes unless explicitly requested.
+3. Structure in comprehension order (never raw paper TOC order):
+   - **Layer 1 (`data-layer="tldr"`):** 2-sentence core summary, 3-card Context & Impact Strip (`data-mxplain="context"`), collapsible prerequisites (`<details>`).
+   - **Layer 2 (`data-layer="analogy"`):** Concrete toy example before abstract theory; every metaphor tagged `Analogy` with its breakdown limit.
+   - **Layer 3 (`data-layer="mechanism"`):** 3–6 bounded steps, at least one operable SVG/Canvas widget (isolated IIFE computing real values, zero external CDNs/fonts), at least one X-vs-Y table, collapsible `<details>` deep dives, and the `data-mxplain="verification"` ledger.
+4. Keep every `<p>` under 75 words (target 25–55), visible groups <= 5 items, sticky progress bar + layer jump links, light/dark toggle, `:focus-visible`, `tabular-nums`, and `prefers-reduced-motion`.
+5. After `explainer-verify` locks facts (or before final save when running as the authoring step), apply `<package_root>/scripts/mxplain-skills/skills/mxplain/references/prose-humanize.md` to visible prose only with the 5-point fidelity check, then run:
+   `python "<package_root>/scripts/mxplain-skills/skills/mxplain/scripts/validate_explainer.py" <output-file.html>`
+   and fix every `ERROR` until exit code `0`.
+
+## Output handoff
+
+Return `explainer_html` as a JSON string with the saved workspace HTML path, target language, source mode, and interactive widgets built. When `codebase_trace` is in `recorded_outputs`, consume it directly instead of re-reading the repo. Submit via the coordinator's `step` or `record` command; never edit `<state_dir>/map.md` or `<state_dir>/state.json` directly.
+
+## Checks
+
+- `layers_and_context_complete`: Page contains `tldr` (with `data-mxplain="context"` strip and collapsible prerequisites), `analogy` (concrete example + tagged analogy limit), `mechanism`, and `data-mxplain="verification"` in the user's language.
+- `self_contained_minimalist_ui`: Single HTML file with inline CSS/JS, zero external CDNs or webfont links, light/dark toggle, `:focus-visible`, `tabular-nums`, and `prefers-reduced-motion`.
+- `operable_visual_and_table`: At least one operable inline SVG/Canvas figure (Accessible SVG contract, real IIFE computation, zero Mermaid) and at least one X-vs-Y comparison table.
+- `natural_prose_fidelity`: Visible prose passes `prose-humanize.md` de-AI and ADHD checks (<=75w paragraphs) without altering facts, numbers, formulas, code, or caveats.
+- `validator_passes`: `validate_explainer.py <output-file.html>` exits with code `0` and zero reported `ERROR`s.
+
+## Sources
+
+Source: mxplain-skills (`https://github.com/acaprino/mxplain`, pinned release `v0.0.1`, commit `401d724c057fdadae19116edb59c10a658cad871`, MIT).
+- Selected paths: `skills/mxplain/SKILL.md` (`SKILL.source.md`), `assets/starter-template.html`, `references/source-modes.md`, `references/pedagogy-adhd.md`, `references/design-system.md`, `references/interactive-patterns.md`, `references/prose-humanize.md`, `scripts/validate_explainer.py`.
+- Runtime dependencies: Python 3 stdlib (required for `validate_explainer.py`); Node.js (optional for JS syntax checks; if missing, validator warns and continues).
+- Relations: depends conditionally (`needs`) on `codebase-explainer` when explaining source code/diffs (`reads: ["codebase_trace"]`); followed by `explainer-verify` for mandatory claim-by-claim anti-hallucination auditing. Source paths: `skills/mxplain/SKILL.md` Steps 1–7.

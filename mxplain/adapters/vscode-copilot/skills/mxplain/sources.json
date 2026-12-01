@@ -1,0 +1,58 @@
+{
+  "plugin": {
+    "slug": "mxplain",
+    "name": "MXplain",
+    "command": "mxplain",
+    "version": "0.1.0",
+    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or when running a claim-by-claim anti-hallucination audit on an existing explainer.",
+    "replaces": [
+      "mxplain-codebase",
+      "mxplain-verify"
+    ]
+  },
+  "stack": {
+    "detectors": [],
+    "conflicts": []
+  },
+  "sources": [
+    {
+      "id": "mxplain-skills",
+      "repo_url": "https://github.com/acaprino/mxplain",
+      "commit": "401d724c057fdadae19116edb59c10a658cad871",
+      "pin": "release",
+      "release": "v0.0.1",
+      "license": "MIT",
+      "copyright": "Copyright (c) 2026 Alfio Caprino",
+      "selected_paths": [
+        "skills/mxplain/SKILL.md",
+        "skills/mxplain/assets/starter-template.html",
+        "skills/mxplain/references/design-system.md",
+        "skills/mxplain/references/interactive-patterns.md",
+        "skills/mxplain/references/pedagogy-adhd.md",
+        "skills/mxplain/references/prose-humanize.md",
+        "skills/mxplain/references/source-modes.md",
+        "skills/mxplain/scripts/validate_explainer.py",
+        "skills/mxplain-codebase/SKILL.md",
+        "skills/mxplain-codebase/references/code-tracing.md",
+        "skills/mxplain-verify/SKILL.md",
+        "skills/mxplain-verify/references/verification-rubric.md"
+      ],
+      "excluded_paths": [],
+      "runtime_deps": [
+        {
+          "name": "Python 3 (standard library only, for validate_explainer.py)",
+          "license": "PSF runtime prerequisite, not bundled by Muro",
+          "bundled": false
+        },
+        {
+          "name": "Node.js (optional, for inline JavaScript syntax checks in validate_explainer.py)",
+          "license": "MIT runtime prerequisite, not bundled by Muro",
+          "bundled": false
+        }
+      ],
+      "intake": {
+        "goal": "Absorb MXplain's three companion skills (mxplain interactive HTML explainer, mxplain-codebase grounded code tracing, and mxplain-verify claim-by-claim anti-hallucination gate) with all references, the starter HTML template, and the validate_explainer.py structural checker into one unified Muro package."
+      }
+    }
+  ]
+}
