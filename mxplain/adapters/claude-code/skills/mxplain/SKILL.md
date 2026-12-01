@@ -1,6 +1,6 @@
 ---
 name: mxplain
-description: "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or when running a claim-by-claim anti-hallucination audit on an existing explainer. MXplain AI-routed coordinator: use it also when this work comes up inside a larger task. Never invoke a skill it absorbs; its entries name them."
+description: "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, running a claim-by-claim anti-hallucination audit on an existing explainer, or humanizing, de-AIing, or polishing existing prose or files in any language without inventing content. MXplain AI-routed coordinator: use it also when this work comes up inside a larger task. Never invoke a skill it absorbs; its entries name them."
 allowed-tools: Bash(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) Bash(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) PowerShell(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) PowerShell(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) Read(${CLAUDE_PLUGIN_ROOT}/**) Read(/${CLAUDE_PLUGIN_ROOT}/**) Edit(./.mxplain/**)
 ---
 

@@ -26,6 +26,22 @@
         "explainer-verify"
       ],
       "reason": "Claim-by-claim anti-hallucination verification runs both as the mandatory final step after html-explainer and standalone on existing HTML explainers; it requires no session-wide text or active hooks."
+    },
+    {
+      "source": "text-humanizer",
+      "content": "skills/humanize/SKILL.md, agents/text-humanizer.md, skills/humanize/references/rules.md, italiano.md, pattern-catalog.md and upstream-license.txt",
+      "form": "capability",
+      "targets": [
+        "text-humanize"
+      ],
+      "reason": "Prose humanization edits existing text or files on demand and also supplies packaged references (25 patterns, Italian profile, optional read-only editor agent) for html-explainer's Step 5 natural-prose pass; zero always-on session text and zero hooks."
+    },
+    {
+      "source": "text-humanizer",
+      "content": "the /text-humanizer:humanize slash command with its argument-hint, TRIGGER WHEN and DO NOT TRIGGER WHEN lines, README.md and .claude-plugin/plugin.json",
+      "form": "dropped",
+      "targets": [],
+      "reason": "Upstream slash command and trigger lines compete with Muro's coordinator; README.md and .claude-plugin/plugin.json are intake-only provenance evidence; evals/** and .claude-plugin/marketplace.json stay unselected."
     }
   ]
 }

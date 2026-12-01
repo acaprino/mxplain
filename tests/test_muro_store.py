@@ -42,7 +42,7 @@ class MuroStoreTests(unittest.TestCase):
         # Gemini CLI root extension
         gemini_ext = json.loads((ROOT / "gemini-extension.json").read_text(encoding="utf-8"))
         self.assertEqual(gemini_ext["name"], "mxplain")
-        for skill in ("mxplain", "mxplain-codebase", "mxplain-verify"):
+        for skill in ("mxplain", "mxplain-codebase", "mxplain-verify", "mxplain-humanize"):
             self.assertTrue((ROOT / "skills" / skill / "SKILL.md").is_file(), skill)
 
         # Store release workflow
@@ -66,9 +66,9 @@ class MuroStoreTests(unittest.TestCase):
         self.assertEqual(sources["plugin"]["slug"], "mxplain")
         self.assertEqual(
             {e["name"] for e in entries["entries"]},
-            {"mxplain-explain", "mxplain-codebase", "mxplain-verify"},
+            {"mxplain-explain", "mxplain-codebase", "mxplain-verify", "mxplain-humanize"},
         )
-        for cap in ("codebase-explainer", "html-explainer", "explainer-verify"):
+        for cap in ("codebase-explainer", "html-explainer", "explainer-verify", "text-humanize"):
             self.assertTrue((unpacked / "capabilities" / f"{cap}.md").is_file(), cap)
 
 
