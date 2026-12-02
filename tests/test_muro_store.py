@@ -66,10 +66,11 @@ class MuroStoreTests(unittest.TestCase):
         self.assertEqual(sources["plugin"]["slug"], "mxplain")
         self.assertEqual(
             {e["name"] for e in entries["entries"]},
-            {"mxplain-explain", "mxplain-codebase", "mxplain-verify", "mxplain-humanize"},
+            {"mxplain-explain", "mxplain-codebase", "mxplain-verify"},
         )
-        for cap in ("codebase-explainer", "html-explainer", "explainer-verify", "text-humanize"):
+        for cap in ("codebase-explainer", "html-explainer", "explainer-verify"):
             self.assertTrue((unpacked / "capabilities" / f"{cap}.md").is_file(), cap)
+        self.assertFalse((unpacked / "capabilities" / "text-humanize.md").exists())
 
 
 if __name__ == "__main__":
