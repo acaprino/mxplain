@@ -3,8 +3,8 @@
     "slug": "mxplain",
     "name": "MXplain",
     "command": "mxplain",
-    "version": "0.0.1",
-    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or when running a claim-by-claim anti-hallucination audit on an existing explainer.",
+    "version": "0.1.1",
+    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim.",
     "replaces": [
       "mxplain-codebase",
       "mxplain-verify"
@@ -18,7 +18,7 @@
     {
       "id": "mxplain-skills",
       "repo_url": "https://github.com/acaprino/mxplain",
-      "commit": "401d724c057fdadae19116edb59c10a658cad871",
+      "commit": "d0055c7ed6bab9fd22c14fc3382ab3d11d3573bc",
       "pin": "release",
       "release": "v0.0.1",
       "license": "MIT",
@@ -51,7 +51,7 @@
         }
       ],
       "intake": {
-        "goal": "Absorb MXplain's three companion skills (mxplain interactive HTML explainer, mxplain-codebase grounded code tracing, and mxplain-verify claim-by-claim anti-hallucination gate) with all references, the starter HTML template, and the validate_explainer.py structural checker into one unified Muro package."
+        "goal": "Absorb MXplain's three companion skills (mxplain interactive HTML explainer with its native prose-humanize.md pass, mxplain-codebase grounded code tracing, and mxplain-verify claim-by-claim anti-hallucination gate) with all references, the starter HTML template, and the validate_explainer.py structural checker into one unified Muro package. General-purpose prose humanization stays in the standalone text-humanizer plugin."
       }
     }
   ]

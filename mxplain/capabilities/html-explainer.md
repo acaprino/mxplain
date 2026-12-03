@@ -21,24 +21,23 @@ Turn any concept, paper, article, PDF, process, bug fix, or grounded codebase tr
 
 ## Behavior
 
-1. Open `<package_root>/scripts/mxplain-skills/skills/mxplain/SKILL.source.md` and read the source references needed for the task:
-   - `references/source-modes.md` (concept, paper/PDF, process/architecture, vibecoding bug fix, codebase)
-   - `references/pedagogy-adhd.md` (3-layer Feynman ladder + ADHD writing and layout rules)
-   - `references/design-system.md` and `references/interactive-patterns.md` (fixed technical-minimalist UI, 4px SVG grid, max 9 nodes / 12 connectors / 1–2 accents, Accessible SVG `<title>` + `<desc>`, zero Mermaid slop, Architecture Delta or live calculators)
-   - `assets/starter-template.html` as the structural starting point.
+1. Open `<package_root>/scripts/mxplain-skills/skills/mxplain/SKILL.source.md` and read the source references needed for the active intent:
+   - When `mxplain.explain-concept` → `references/source-modes.md` (concept / process / architecture modes), `references/pedagogy-adhd.md`, `references/design-system.md`, `references/interactive-patterns.md`, and `assets/starter-template.html`.
+   - When `mxplain.explain-document` → `references/source-modes.md` (paper / article / PDF / RFC / transcript mode, re-ordered for comprehension rather than raw TOC), plus pedagogy, design, interactive references, and starter template.
+   - When `mxplain.explain-code` → consume `codebase_trace` from `recorded_outputs`, open `references/source-modes.md` (vibecoding bug fix / codebase modes, Architecture Delta or execution stepper), plus pedagogy, design, interactive references, and starter template.
 2. Match the output HTML language (prose, labels, interactive controls, verification footer) to the user's request. Never add classroom quizzes unless explicitly requested.
 3. Structure in comprehension order (never raw paper TOC order):
    - **Layer 1 (`data-layer="tldr"`):** 2-sentence core summary, 3-card Context & Impact Strip (`data-mxplain="context"`), collapsible prerequisites (`<details>`).
    - **Layer 2 (`data-layer="analogy"`):** Concrete toy example before abstract theory; every metaphor tagged `Analogy` with its breakdown limit.
    - **Layer 3 (`data-layer="mechanism"`):** 3–6 bounded steps, at least one operable SVG/Canvas widget (isolated IIFE computing real values, zero external CDNs/fonts), at least one X-vs-Y table, collapsible `<details>` deep dives, and the `data-mxplain="verification"` ledger.
-4. Keep every `<p>` under 75 words (target 25–55), visible groups <= 5 items, sticky progress bar + layer jump links, light/dark toggle, `:focus-visible`, `tabular-nums`, and `prefers-reduced-motion`.
-5. After `explainer-verify` locks facts (or before final save when running as the authoring step), apply `<package_root>/scripts/mxplain-skills/skills/mxplain/references/prose-humanize.md` to visible prose only with the 5-point fidelity check, then run:
+4. Keep every `<p>` under 75 words (target 25–55), visible groups <= 5 items, full-width responsive app shell with sticky vertical sidebar on desktop (compact horizontal bar on mobile), reading progress bar + layer jump links, light/dark toggle, `:focus-visible`, `tabular-nums`, `forced-colors` border safety, and `prefers-reduced-motion`.
+5. After `explainer-verify` locks facts (or before final save when running as the authoring step), apply `<package_root>/scripts/mxplain-skills/skills/mxplain/references/prose-humanize.md` to visible prose only with the 5-point fidelity check without altering HTML markup, facts, numbers, formulas, code, or caveats, then run:
    `python "<package_root>/scripts/mxplain-skills/skills/mxplain/scripts/validate_explainer.py" <output-file.html>`
    and fix every `ERROR` until exit code `0`.
 
 ## Output handoff
 
-Return `explainer_html` as a JSON string with the saved workspace HTML path, target language, source mode, and interactive widgets built. When `codebase_trace` is in `recorded_outputs`, consume it directly instead of re-reading the repo. Submit via the coordinator's `step` or `record` command; never edit `<state_dir>/map.md` or `<state_dir>/state.json` directly.
+Return `explainer_html` as JSON `{"html_path": "...", "language": "...", "source_mode": "concept|document|code", "widgets": ["..."], "validator_exit": 0}`. When `codebase_trace` is in `recorded_outputs`, consume it directly instead of re-reading the repo. Submit via the coordinator's `step` or `record` command (or `record --direct` for a direct step); never edit `<state_dir>/map.md` or `<state_dir>/state.json` directly.
 
 ## Checks
 
@@ -50,7 +49,7 @@ Return `explainer_html` as a JSON string with the saved workspace HTML path, tar
 
 ## Sources
 
-Source: mxplain-skills (`https://github.com/acaprino/mxplain`, pinned release `v0.0.1`, commit `401d724c057fdadae19116edb59c10a658cad871`, MIT).
+Source: mxplain-skills (`https://github.com/acaprino/mxplain`, pinned release `v0.0.1`, commit `d0055c7ed6bab9fd22c14fc3382ab3d11d3573bc`, MIT).
 - Selected paths: `skills/mxplain/SKILL.md` (`SKILL.source.md`), `assets/starter-template.html`, `references/source-modes.md`, `references/pedagogy-adhd.md`, `references/design-system.md`, `references/interactive-patterns.md`, `references/prose-humanize.md`, `scripts/validate_explainer.py`.
 - Runtime dependencies: Python 3 stdlib (required for `validate_explainer.py`); Node.js (optional for JS syntax checks; if missing, validator warns and continues).
-- Relations: depends conditionally (`needs`) on `codebase-explainer` when explaining source code/diffs (`reads: ["codebase_trace"]`); followed by `explainer-verify` for mandatory claim-by-claim anti-hallucination auditing. Source paths: `skills/mxplain/SKILL.md` Steps 1–7.
+- Relations: depends conditionally (`needs`) on `codebase-explainer` when explaining source code/diffs (`reads: ["codebase_trace"]`); followed by `explainer-verify` for mandatory claim-by-claim anti-hallucination auditing. Uses MXplain's native `references/prose-humanize.md` for Step 5 natural-prose polish without absorbing standalone prose-humanization tools. Source paths: `skills/mxplain/SKILL.md` Steps 1–7, `skills/mxplain/references/prose-humanize.md`.

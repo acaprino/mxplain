@@ -99,11 +99,13 @@ Non-negotiable technical constraints:
 - **Single self-contained file:** Inline `<style>` and inline `<script>`. Zero
   external JS/CSS CDNs, zero external webfont requests (use the crisp system
   technical font stack so it loads instantly offline).
-- **Fixed technical-minimalist aesthetic:** Clean interactive-docs layout, crisp
-  1px borders, neutral surface scale, one purposeful technical accent color, light
-  and dark theme toggle (respecting `prefers-color-scheme`), generous whitespace,
-  tabular numbers (`font-variant-numeric: tabular-nums`), visible `:focus-visible`
-  outlines, and `@media (prefers-reduced-motion: reduce)`.
+- **Fixed technical-minimalist aesthetic:** Full-width responsive app shell with
+  a sticky vertical sidebar on desktop (collapsing cleanly to a compact
+  horizontal top bar on mobile), crisp 1px borders, neutral surface scale, one
+  purposeful technical accent color, light and dark theme toggle (respecting
+  `prefers-color-scheme`), generous whitespace, tabular numbers
+  (`font-variant-numeric: tabular-nums`), visible `:focus-visible` outlines,
+  `forced-colors` safety, and `@media (prefers-reduced-motion: reduce)`.
 - **ADHD rhythm:** Keep every `<p>` block under 75 words (ideally 25–55 words).
   Never ship a wall of text. One idea per block, clear scannable subheadings,
   sticky reading progress indicator, and jump links to all 3 layers.

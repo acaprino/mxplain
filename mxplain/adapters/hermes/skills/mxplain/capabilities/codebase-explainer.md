@@ -19,14 +19,17 @@ Trace real repositories, diffs, and execution paths so downstream HTML assembly 
 ## Behavior
 
 1. Open `<package_root>/scripts/mxplain-skills/skills/mxplain-codebase/SKILL.source.md` and `<package_root>/scripts/mxplain-skills/skills/mxplain-codebase/references/code-tracing.md` for the complete two-pass procedure and anti-hallucination code rules.
-2. Choose scope: **Bug Fix / Diff / Feature Change** (vibecoding default), **Page / Feature / Library Mechanism**, or **System Overview** (3–6 real top-level subsystems). Ask one short question only if genuinely ambiguous.
+2. Choose scope by intent:
+   - When `mxplain.codebase-bugfix` → **Bug Fix / Diff / Feature Change** (inspect `git diff` / changed files, symptom -> root cause -> fix, blast radius, Architecture Delta).
+   - When `mxplain.codebase-mechanism` → **Page / Feature / Library Mechanism** or **System Overview** (3–6 real top-level subsystems, hop-by-hop call flow, Interactive Execution Stepper).
+   Ask one short question only if genuinely ambiguous.
 3. **Pass A (Context & Boundaries):** Identify the user-visible feature or flow first. For bug fixes, inspect `git diff` / changed files and capture symptom -> root cause -> fix and all callers sharing the path (blast radius). Ignore generated folders (`dist/`, `build/`, `node_modules/`, lockfiles).
 4. **Pass B (Concrete Trace):** Never guess behavior from filenames. Open every referenced file and trace one tiny real toy input hop by hop: exact `path:Lstart-Lend`, exact symbol name, input -> output shape, state mutations, and at least one real error/guard path.
 5. Capture verbatim micro-snippets (6–15 lines max, trimmed with explicit `// ...` or `# ...` markers) and separate observed code facts from inferred intent. Recommend either an **Architecture Delta** (`Before · Changes · After`) for topological changes or an **Interactive Execution Stepper** for call flows.
 
 ## Output handoff
 
-Return `codebase_trace` as a JSON string containing the scope, impacted feature, root cause / blast radius, hop-by-hop `file:line` trace, verbatim micro-snippets, concrete toy input, failure edges, and recommended visual pattern. For a mapped step, submit it through the coordinator's `step` or `record` command with the step's `map_id` and `capability`. Never edit `<state_dir>/map.md` or `<state_dir>/state.json` directly.
+Return `codebase_trace` as JSON `{"scope": "bugfix|mechanism|overview", "impacted_feature": "...", "root_cause": "...|null", "blast_radius": ["..."], "hops": [{"file_line": "path:L1-L2", "symbol": "...", "io": "..."}], "snippets": [{"file_line": "...", "code": "..."}], "toy_input": "...", "failure_edges": ["..."], "visual_pattern": "architecture-delta|execution-stepper"}`. For a mapped step, submit it through the coordinator's `step` or `record` command with the step's `map_id` and `capability` (or `record --direct` for a direct step). Never edit `<state_dir>/map.md` or `<state_dir>/state.json` directly.
 
 ## Checks
 
@@ -37,7 +40,7 @@ Return `codebase_trace` as a JSON string containing the scope, impacted feature,
 
 ## Sources
 
-Source: mxplain-skills (`https://github.com/acaprino/mxplain`, pinned release `v0.0.1`, commit `401d724c057fdadae19116edb59c10a658cad871`, MIT).
+Source: mxplain-skills (`https://github.com/acaprino/mxplain`, pinned release `v0.0.1`, commit `d0055c7ed6bab9fd22c14fc3382ab3d11d3573bc`, MIT).
 - Selected paths: `skills/mxplain-codebase/SKILL.md` (packaged as `SKILL.source.md`), `skills/mxplain-codebase/references/code-tracing.md`.
 - Coexistence adaptation: Split code intake (`codebase_trace`) from HTML assembly (`html-explainer`) and verification (`explainer-verify`) so each output has one owner and the three stages compose sequentially in Muro's runtime.
 - Relations: subordinate (input stage) to `html-explainer` (`codebase-explainer` runs first via `html-explainer`'s conditional `needs` when explaining code); complementary to `explainer-verify` (supplies `codebase_trace` for Codebase Verification Mode). Source paths: `skills/mxplain-codebase/SKILL.md` Steps 1–4.

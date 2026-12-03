@@ -88,6 +88,9 @@ and `catalog_digest`. Add exactly `status`, `selections`, `reason`, `questions`:
   Select complementary capabilities explicitly when the result needs both, in
   execution order: a capability that consumes another's outputs comes after it.
   The catalog's `reads` lists the outputs each capability uses when recorded.
+  Brief entries also list `outputs` and `reads` per capability so you can spot
+  upstream producers and downstream consumers outside the current focus and
+  include those capability IDs in a focused rerun before selecting them.
   The coordinator keeps this order and adds only declared `after` prerequisites.
   A catalog entry may declare `needs`: prerequisites that hold only when their
   `when` condition is true. For every selected capability with `needs`, judge
@@ -110,7 +113,7 @@ and `catalog_digest`. Add exactly `status`, `selections`, `reason`, `questions`:
   the clarified task with a fresh context. Never silently route the confident part
   of a mixed request while omitting an essential unsupported part.
 
-Write this JSON to a local file and repeat `plan --classification <file>` with the
+Pass the decision as the plan tool payload (CLI: `--classification-json`) with the
 same task, project and stack options. The user does not need to write JSON or know
 skill names. For `confirm`, honor existing authorization; add `--confirm` once
 approved. For `direct`, perform the returned instructions and checks without a map.

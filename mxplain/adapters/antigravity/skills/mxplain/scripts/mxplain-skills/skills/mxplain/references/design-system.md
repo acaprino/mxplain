@@ -22,18 +22,18 @@ decorative clutter, and 100% offline self-contained.
 ### Light Theme (Default)
 | Token | Hex | Role |
 | :--- | :--- | :--- |
-| `--bg` | `#F4F7FA` | Cool blue-tinted page canvas (distinct from white cards) |
-| `--surface` | `#FFFFFF` | Cards, interactive panels, tables |
+| `--bg` | `#F4F7FA` | Cool blue-tinted page canvas (distinct from elevated cards) |
+| `--surface` | `#FCFDFE` | Cards, sidebar, interactive panels, tables (soft off-white, zero `#FFFFFF` glare) |
 | `--surface-subtle` | `#EBF0F6` | Code chips, table headers, figure bars, metric tiles |
 | `--border` | `#D5DFE9` | Crisp 1px structural hairlines |
-| `--border-strong` | `#64748B` | Resting interactive control borders (4.76:1 on `#FFFFFF`, AA UI safe) |
+| `--border-strong` | `#64748B` | Resting interactive control borders (4.76:1 on `#FCFDFE`, AA UI safe) |
 | `--ink` | `#0F172A` | Primary headings & emphasized tokens |
-| `--ink-secondary` | `#1E293B` | Body prose (13.61:1 on `#F4F7FA`, 14.63:1 on `#FFFFFF`) |
+| `--ink-secondary` | `#1E293B` | Body prose (13.61:1 on `#F4F7FA`, 14.37:1 on `#FCFDFE`) |
 | `--ink-muted` | `#475569` | Captions, metadata, axis labels (6.61:1 on `#EBF0F6`) |
 | `--accent` | `#0369A1` | Interactive focus, active controls, links (`oklch(0.500 0.119 242.7)`) |
 | `--accent-soft` | `#E0F2FE` | Active pills, highlighted SVG nodes |
 | `--accent-ink` | `#075985` | Text on `--accent-soft` |
-| `--on-accent` | `#FFFFFF` | Foreground text on solid `--accent` |
+| `--on-accent` | `#F8FAFC` | Foreground text on solid `--accent` |
 
 ### Dark Theme (`[data-theme="dark"]`)
 Same `242.7°` accent hue with ~25% lower chroma so dark mode reads calm instead of vibrating:
@@ -69,23 +69,24 @@ Same `242.7°` accent hue with ~25% lower chroma so dark mode reads calm instead
 
 ## 3. Typography, Line Heights & Spacing Scale
 
-- **Sans:** `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`
-- **Mono:** `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace`
-- **Base prose:** `1rem` mobile / `1.0625rem` (`17px`) desktop, weight `400` (never bold an entire paragraph), `--lh-body: 1.5`, measure capped at `68ch`.
-- **Headings (Sentence case, never ALL CAPS UI chrome):**
-  - `h1`: `clamp(1.85rem, 3.2vw, 2.5rem)`, weight `700`, `--lh-display: 1.15`, letter-spacing `-0.025em`
-  - `h2`: `1.45rem`, weight `700`, `--lh-heading: 1.25` (prefixed with mono layer index `01`–`03`)
-  - `h3`: `1.15rem`, weight `650`, line-height `1.3`, margin `48px 0 8px` (at least 2× more space above than below)
-- **Controls:** `--lh-control: 1.4`, horizontal padding `2×` vertical padding (`padding: 8px 16px`), label fills ~50% of button height.
-- **Tables & numbers:** Right-align every numeric quantity column (`.num { text-align: right; font-variant-numeric: tabular-nums; }`) with matching right-aligned headers.
+- **Sans:** `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` (zero external webfont requests; renders crisp and native on Windows/macOS/Linux)
+- **Mono:** `"Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace`
+- **Base prose (compact technical UI scale):** `14px` (`0.875rem`) mobile & desktop (`15px` optional for long prose), weight `400` (never bold an entire paragraph), `--lh-body: 1.5`, filling its parent card/section cleanly without an inner `68ch` cap that leaves dead right-hand whitespace.
+- **Headings (Sentence case, compact 600 weight — never giant blog headlines or ALL CAPS UI chrome):**
+  - `h1`: `22px` (`1.375rem`), weight `600`, `--lh-display: 1.3`, letter-spacing `-0.015em`, `text-wrap: balance`
+  - `h2`: `18px` (`1.125rem`), weight `600`, `--lh-heading: 1.35`, letter-spacing `-0.015em` (prefixed with mono layer index `01`–`03`)
+  - `h3`: `15px` (`0.9375rem`), weight `600`, line-height `1.35`, margin `28px 0 8px` (at least 2× more space above than below)
+- **Controls:** `13px` (`0.8125rem`), `--lh-control: 1.35`, compact `padding: 6px 12px` on desktop (`min-height: 44px` on `@media (pointer: coarse)`).
+- **Tables & numbers:** `13.5px–14px`, right-align every numeric quantity column (`.num { text-align: right; font-variant-numeric: tabular-nums; }`) with matching right-aligned headers.
 - **Spacing scale (4px base):** `--space-1` (`4px`) through `--space-9` (`56px`).
 
-## 4. Layout Structure
+## 4. Layout Structure (Full-Width Responsive App Shell + Vertical Sidebar)
 
-- **Container width:** `max-width: 860px` centered (`20px` mobile / `32px` desktop padding). Tight enough that `68ch` prose fills cards naturally without dead right-hand whitespace while giving interactive SVGs and tables ample breathing room.
-- **Responsive sticky topbar:**
-  - Desktop (`>= 720px`): single row — brand left, 3 layer jump links center, theme toggle right.
-  - Mobile (`< 720px`): clean 2-row grid — Row 1 brand + theme toggle, Row 2 full-width 3-column layer nav (zero clipping or truncation).
+- **Fluid responsive shell with proportional optical ceiling:**
+  - **Desktop (`> 820px`):** 2-column CSS Grid (`grid-template-columns: clamp(208px, 19vw, 252px) minmax(0, 1fr); min-height: 100dvh;`). Left sticky full-height `.sidebar` holds the brand, vertical layer jump links (`01`–`03`), reading progress bar, and theme toggle. Right `.workspace` fills the remaining viewport, with `main` and `.footer-shell` capped at `max-width: 1120px` (`margin-inline: auto; padding: 24px clamp(16px, 2.5vw, 32px)`) so prose, cards, grids, and tables fill their containers cleanly without dead internal right-hand gaps.
+  - **SVG optical scale cap (never blow up diagrams):** Never let an inline `<svg>` stretch unboundedly to `width: 100%` of a wide panel. Always cap `.svg-wrap svg` / `.figure-body svg` at `max-width: 760px` (roughly `1.1×–1.15×` a `640–680px` `viewBox`, centered with `margin-inline: auto`) so diagram text stays aligned with body typography instead of turning giant and disproportionate.
+  - **Tablet & Mobile (`<= 820px`):** collapses to 1 column (`grid-template-columns: 1fr`). The `.sidebar` becomes a sticky compact top bar: Row 1 brand + theme toggle, Row 2 full-width 3-column horizontal layer nav (scrollable if needed, zero clipping), and the reading progress bar along the bottom edge.
+  - **Small phones (`<= 540px`):** tighter card padding (`12px–16px`), `viewport-fit=cover`, and full-width wrapping controls.
 - **Balanced grids:**
   - Pair Analogy + "Where the analogy breaks" side-by-side in `.two-col` (`repeat(auto-fit, minmax(min(280px, 100%), 1fr))`).
   - Use a 2×2 `.steps-grid` (`minmax(min(280px, 100%), 1fr)`) for 4-step mechanisms so inline code formulas never wrap awkwardly.
@@ -95,4 +96,5 @@ Same `242.7°` accent hue with ~25% lower chroma so dark mode reads calm instead
 
 - Gate `:hover` styles inside `@media (hover: hover)` and keep active press at `transform: scale(0.97)` with `150ms ease-out` transitions on named properties.
 - Never change `font-weight` on hover/selection in flex rows (use border/fill/inset shadow to avoid layout shift).
+- Include `@media (forced-colors: active)` border preservation for elevated surfaces.
 - Always include `@media (prefers-reduced-motion: reduce)` zeroing transforms and smooth scrolling while preserving clear color state changes.

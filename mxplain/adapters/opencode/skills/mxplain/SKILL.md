@@ -1,6 +1,6 @@
 ---
 name: mxplain
-description: "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or when running a claim-by-claim anti-hallucination audit on an existing explainer. MXplain AI-routed coordinator: use it also when this work comes up inside a larger task. Never invoke a skill it absorbs; its entries name them."
+description: Use when work spans multiple MXplain areas (explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim) or fits no single mxplain-* skill. MXplain multi-area coordinator; for one area invoke that mxplain-* skill instead. Never invoke a skill it absorbs; its entries name them.
 ---
 
 # MXplain coordinator
@@ -20,10 +20,14 @@ words, and the choices it leads to. Classification, plans, maps, steps, records 
 launcher calls are this coordinator's mechanics: run them without announcing or
 recapping them.
 
-Keep every command below on one line: no heredoc, no pipe, no `cd … &&`, no JSON
-in the command. Write each JSON file with your file tool and pass its path, so the
-host's permission rules match every call. `.mxplain` is this coordinator's folder in
-the current project; the runtime keeps it out of Git with its own `.gitignore`.
+Use the `coordinate` tool of the `mxplain-coordinator` server for the actions below.
+Pass the absolute project directory, action and named options. Pass classification, outputs,
+step data or check results directly as `payload`. Use arrays for focus, stack and preserve_completed.
+The launcher examples below are also the fallback when the tool is unavailable. Use its inline
+JSON flags with the host's argument escaping, or stdin. If the shell requires a file, use a unique
+OS temporary file outside the project, pass it with the matching file flag, and remove it in
+a finally block or shell trap even if the command fails.
+The runtime returns its user-local `state_dir` for resumable work.
 
 1. Read the user's task and relevant project context. Decide which areas of MXplain the
    result needs: the skills named `mxplain-…` in your skill list (without a plugin prefix the
@@ -43,20 +47,16 @@ the current project; the runtime keeps it out of Git with its own `.gitignore`.
    negations and constraints; never use keyword matching or ask the user to classify skills.
    Check required tools and hook policies for selected capabilities and prerequisites
    against this host's actual integrations and permissions; never auto-register hooks.
-   Write the decision, copying context.task, context.stack_tokens and
-   context.catalog_digest exactly, to `<current project>/.mxplain/classification.json`
-   (the returned `classification_path`), then run, with the same stack options
-   (a stack token is passed whole, prefix included: `--stack stack:css-only`):
-   `python <skill-directory>/muro.py plan --task "<same task>" --project "<current project>" --classification "<current project>/.mxplain/classification.json"`.
+   Pass the decision as the plan payload, copying context.task, context.stack_tokens and
+   context.catalog_digest exactly. Reuse the same stack options (for example `--stack stack:css-only`). CLI equivalent:
+   `python <skill-directory>/muro.py plan --task "<same task>" --project "<current project>" --classification-json <decision-json>`.
    When the user asked for the work to be done, not proposed, add `--confirm` to that
    same call: the plan needs no further approval, and the result is its first step.
    A `no_match` or `needs_clarification` result stops execution; explain or ask its
    questions. Never silently substitute a coordinator or another variant.
 3. If `direct`, apply only its instructions and run its checks, then hand its
-   `required_outputs` over before answering: write them to `.mxplain/outputs.json`
-   and run the returned `submit` line through the launcher
-   (`python <skill-directory>/muro.py record --direct --project "<current project>" --capability <capability> --outputs "<current project>/.mxplain/outputs.json"`).
-   A denied shell command does not deny the launcher: run the `submit` line as given.
+   `required_outputs` over before answering. Use record with direct=true, the capability,
+   and its outputs as payload (CLI: `record --direct --capability <capability> --outputs-json <json>`).
    If `confirm` (the call had no `--confirm`), show the ordered plan in the user's words
    (what each step produces) and obtain one-line approval, then repeat the same plan
    call with `--confirm`. Use `resume` for an existing map; `--new` archives evidence
@@ -66,7 +66,7 @@ the current project; the runtime keeps it out of Git with its own `.gitignore`.
    When the user refines a request that has an active map, classify the refined request
    and repeat the plan call with `--amend`. This redoes every step by default. Inspect
    the previous map's task, classification, outputs and checks in
-   `<current project>/.mxplain/state.json` before deciding what to reuse; `resume` also
+   `<state_dir>/state.json` before deciding what to reuse; `resume` also
    returns recorded outputs for the active step. If validity is unclear, redo the work.
    Judge which completed outputs still satisfy the refined request, then explicitly add
    `--preserve-completed <step IDs>` only for those steps and their unchanged upstream
@@ -92,21 +92,21 @@ the current project; the runtime keeps it out of Git with its own `.gitignore`.
    the main session. Pi executes every step sequentially in the main session.
 5. A mapped step covers one capability. Its result names the `remaining_steps` and gives
    the exact launcher arguments in `submit`. Do not start the work of a later step before
-   this one is submitted, even when the user approved the whole plan. Write
-   `{"outputs": {...}, "checks": [...]}` to `.mxplain/step.json` and run the launcher with
+   this one is submitted, even when the user approved the whole plan. Pass
+   `{"outputs": {...}, "checks": [...]}` as the step payload using the bindings in
    `submit`; the result is the next step, until `checks`. Record only the checks the step's
    result lists in `checks`: those of the intent chosen for this step. The body's `## Checks`
    describes every check of the capability; one outside that list belongs to another intent
    or step and is rejected. That is:
-   `python <skill-directory>/muro.py step --project "<current project>" --map-id <map_id> --capability <step_id_or_capability> --step-data "<current project>/.mxplain/step.json"`
-   (outputs alone: `record --project "<current project>" --map-id <map_id> --capability <capability> --outputs <json-file>`).
-   Never edit `.mxplain/map.md` or `.mxplain/state.json` yourself, invent outputs or
+   `python <skill-directory>/muro.py step --project "<current project>" --map-id <map_id> --capability <step_id_or_capability> --step-json <json>`
+   (outputs alone: `record --project "<current project>" --map-id <map_id> --capability <capability> --outputs-json <json>`).
+   Never edit `<state_dir>/map.md` or `<state_dir>/state.json` yourself, invent outputs or
    overwrite earlier ones. A stale map or wrong-step error means the evidence belongs
    to other work: stop and report it; never resubmit it under another binding.
 6. At completion (`checks`) run the returned `## Checks` with real tools; `submit_check` and
    `submit_complete` give the exact arguments. Checks not sent inside
-   `step` go, as one object or an array in a JSON file, to
-   `check --project "<current project>" --map-id <map_id> --capability <owner> --result <json-file>`,
+   `step` go, as one object or an array, to
+   `check --project "<current project>" --map-id <map_id> --capability <owner> --result-json <json>`,
    taking the owner from `checks_by_capability`; then close the map with
    `complete --project "<current project>" --map-id <map_id>`. Each check object is
    {"name": "<check>", "status": "pass|fail|not-tested|not-applicable", "evidence": "<command/output or observation>"}.
@@ -208,6 +208,9 @@ and `catalog_digest`. Add exactly `status`, `selections`, `reason`, `questions`:
   Select complementary capabilities explicitly when the result needs both, in
   execution order: a capability that consumes another's outputs comes after it.
   The catalog's `reads` lists the outputs each capability uses when recorded.
+  Brief entries also list `outputs` and `reads` per capability so you can spot
+  upstream producers and downstream consumers outside the current focus and
+  include those capability IDs in a focused rerun before selecting them.
   The coordinator keeps this order and adds only declared `after` prerequisites.
   A catalog entry may declare `needs`: prerequisites that hold only when their
   `when` condition is true. For every selected capability with `needs`, judge
@@ -230,7 +233,7 @@ and `catalog_digest`. Add exactly `status`, `selections`, `reason`, `questions`:
   the clarified task with a fresh context. Never silently route the confident part
   of a mixed request while omitting an essential unsupported part.
 
-Write this JSON to a local file and repeat `plan --classification <file>` with the
+Pass the decision as the plan tool payload (CLI: `--classification-json`) with the
 same task, project and stack options. The user does not need to write JSON or know
 skill names. For `confirm`, honor existing authorization; add `--confirm` once
 approved. For `direct`, perform the returned instructions and checks without a map.

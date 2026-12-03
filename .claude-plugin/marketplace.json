@@ -11,7 +11,7 @@
       "name": "mxplain",
       "source": "./mxplain/adapters/claude-code",
       "description": "MXplain \u2014 unified multi-host coordinator plugin",
-      "version": "0.0.1"
+      "version": "0.1.1"
     }
   ]
 }

@@ -2,12 +2,12 @@
   "decisions": [
     {
       "source": "mxplain-skills",
-      "content": "skills/mxplain/SKILL.md, assets/starter-template.html, references/*, scripts/validate_explainer.py",
+      "content": "skills/mxplain/SKILL.md, assets/starter-template.html, references/* (including native prose-humanize.md), scripts/validate_explainer.py",
       "form": "capability",
       "targets": [
         "html-explainer"
       ],
-      "reason": "Interactive HTML explainer authoring applies only when the user asks for an explainer page; keeping it on demand avoids paying token cost in unrelated sessions while shipping every reference, template, and validator script."
+      "reason": "Interactive HTML explainer authoring applies only when the user asks for an explainer page; keeping it on demand avoids paying token cost in unrelated sessions while shipping every reference (including native prose-humanize.md), template, and validator script."
     },
     {
       "source": "mxplain-skills",
