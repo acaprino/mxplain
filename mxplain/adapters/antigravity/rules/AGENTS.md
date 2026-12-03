@@ -11,3 +11,7 @@ MXplain is a plugin built with Muro. It is installed so that the work of the ski
 2. In the skill's first call, name every one of these skills the result needs.
 3. Tell the user about the work and its choices, not about skills, plans or steps.
 4. Do not invoke a skill or plugin that MXplain absorbs: the skills above stand in for it.
+
+## Markdown documentation
+
+Do not add, run, or require automated checks of the repository's Markdown documentation, including its formatting, links, contents, and consistency with code. Review documentation changes by reading them. Test executable behavior, including Markdown input or output where the product supports it.
