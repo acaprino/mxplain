@@ -3,13 +3,11 @@
     "slug": "mxplain",
     "name": "MXplain",
     "command": "mxplain",
-    "version": "0.0.1",
-    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, running a claim-by-claim anti-hallucination audit on an existing explainer, or humanizing, de-AIing, or polishing existing prose or files in any language without inventing content.",
+    "version": "0.1.1",
+    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim.",
     "replaces": [
       "mxplain-codebase",
-      "mxplain-verify",
-      "text-humanizer",
-      "humanize"
+      "mxplain-verify"
     ]
   },
   "stack": {
@@ -53,50 +51,8 @@
         }
       ],
       "intake": {
-        "goal": "Absorb MXplain's three companion skills (mxplain interactive HTML explainer, mxplain-codebase grounded code tracing, and mxplain-verify claim-by-claim anti-hallucination gate) with all references, the starter HTML template, and the validate_explainer.py structural checker into one unified Muro package."
+        "goal": "Absorb MXplain's three companion skills (mxplain interactive HTML explainer with its native prose-humanize.md pass, mxplain-codebase grounded code tracing, and mxplain-verify claim-by-claim anti-hallucination gate) with all references, the starter HTML template, and the validate_explainer.py structural checker into one unified Muro package. General-purpose prose humanization stays in the standalone text-humanizer plugin."
       }
-    },
-    {
-      "id": "text-humanizer",
-      "repo_url": "https://github.com/acaprino/text-humanizer",
-      "commit": "c4d8276cd0c7dea91a60c9ba49431785d07aea1c",
-      "pin": "static",
-      "license": "MIT",
-      "copyright": "Copyright (c) 2025 Alfio (root LICENSE; portions of the pattern catalog derive from blader/humanizer, MIT, Copyright (c) 2025 Siqi Chen, whose license is skills/humanize/references/upstream-license.txt)",
-      "notice_paths": [
-        "skills/humanize/references/upstream-license.txt"
-      ],
-      "selected_paths": [
-        "skills/humanize/SKILL.md",
-        "skills/humanize/references/rules.md",
-        "skills/humanize/references/italiano.md",
-        "skills/humanize/references/pattern-catalog.md",
-        "skills/humanize/references/upstream-license.txt",
-        "agents/text-humanizer.md",
-        "README.md",
-        ".claude-plugin/plugin.json"
-      ],
-      "excluded_paths": [
-        "evals/**",
-        ".claude-plugin/marketplace.json",
-        ".gitignore"
-      ],
-      "omissions": [
-        {
-          "paths": [
-            "evals/**"
-          ],
-          "reason": "The source's own evaluation cases and their mechanical report grader, named in README.md. The capability humanizes prose and does not execute the upstream eval harness at runtime."
-        }
-      ],
-      "runtime_deps": [],
-      "intake": {
-        "goal": "Absorb acaprino/text-humanizer (static commit c4d8276cd0c7dea91a60c9ba49431785d07aea1c, upstream plugin 2.0.0) into MXplain as an on-demand prose-humanization capability (text-humanize, entry mxplain-humanize) and as packaged reference/editor material for html-explainer's Step 5 natural prose pass (prose-humanize.md), with zero always-on session policy and zero hooks, shipping blader/humanizer's MIT notice in notice_paths."
-      },
-      "intake_only_paths": [
-        "README.md",
-        ".claude-plugin/plugin.json"
-      ]
     }
   ]
 }

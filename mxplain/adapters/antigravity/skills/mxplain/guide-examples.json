@@ -28,6 +28,33 @@
       "questions": []
     },
     {
+      "title": "Turn a research paper PDF into a verified explainer",
+      "task": "Turn this research paper PDF on LoRA fine-tuning into a single-file interactive HTML explainer with an operable rank/parameter calculator.",
+      "stack_tokens": [],
+      "status": "selected",
+      "selections": [
+        {
+          "capability": "html-explainer",
+          "intent": "mxplain.explain-document",
+          "reason": "Re-orders the PDF paper into Feynman comprehension layers with an interactive parameter calculator.",
+          "needs": [
+            {
+              "requires": "codebase-explainer",
+              "applies": false,
+              "reason": "The source is a PDF paper, not local repository source code."
+            }
+          ]
+        },
+        {
+          "capability": "explainer-verify",
+          "intent": "mxplain.verify-explainer",
+          "reason": "Audits every claim and calculator formula against the PDF and exact Python arithmetic."
+        }
+      ],
+      "reason": "Document-mode explainer assembly followed by mandatory claim-by-claim verification.",
+      "questions": []
+    },
+    {
       "title": "Explain a bug fix in a repository",
       "task": "Explain what our latest auth token refresh bug fix changed, why it broke, and how the flow works now as an interactive HTML page.",
       "stack_tokens": [],
@@ -75,27 +102,12 @@
       "questions": []
     },
     {
-      "title": "Humanize an existing Italian email without inventing facts",
-      "task": "Questa email al cliente suona scritta da una macchina: rendila naturale in registro business senza aggiungere promesse o dati mancanti.",
-      "stack_tokens": [],
-      "status": "selected",
-      "selections": [
-        {
-          "capability": "text-humanize",
-          "intent": "writing.humanize-prose",
-          "reason": "The user wants to polish an existing Italian email in the business register without inventing facts, not author an HTML explainer."
-        }
-      ],
-      "reason": "Run text-humanize with italiano.md and return the localized report with complete final text, Changes, and Open points.",
-      "questions": []
-    },
-    {
       "title": "Request outside the catalog",
-      "task": "Write a Dockerfile for our Go API service.",
+      "task": "Humanize this Italian email so it sounds less robotic; do not create any HTML page.",
       "stack_tokens": [],
       "status": "no_match",
       "selections": [],
-      "reason": "The user wants container packaging code, not an interactive HTML explainer or fact-check audit.",
+      "reason": "Standalone prose humanization belongs to the separate text-humanizer plugin; MXplain uses its native prose-humanize.md only inside HTML explainers.",
       "questions": []
     }
   ]

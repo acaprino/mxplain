@@ -32,7 +32,7 @@ Audit every factual claim, formula, interactive JS simulation, analogy, and code
 
 ## Output handoff
 
-Return `verification_ledger` as a JSON string with the verdict (`PASS`, `PASS WITH FIXES`, or `NEEDS SOURCE`), counts (`verified`, `fixed`, `cut`, `unverifiable`), sources checked, and repaired items. For a mapped step, submit via the coordinator's `step` or `record` command; never edit `<state_dir>/map.md` or `<state_dir>/state.json` directly.
+Return `verification_ledger` as JSON `{"html_path": "...", "verdict": "PASS|PASS WITH FIXES|NEEDS SOURCE", "counts": {"verified": 0, "fixed": 0, "cut": 0, "unverifiable": 0}, "sources_checked": ["..."], "repaired_items": []}`. For a mapped step, submit via the coordinator's `step` or `record` command (or `record --direct` for a direct step); never edit `<state_dir>/map.md` or `<state_dir>/state.json` directly.
 
 ## Checks
 
@@ -45,4 +45,4 @@ Return `verification_ledger` as a JSON string with the verdict (`PASS`, `PASS WI
 
 Source: mxplain-skills (`https://github.com/acaprino/mxplain`, pinned release `v0.0.1`, commit `d0055c7ed6bab9fd22c14fc3382ab3d11d3573bc`, MIT).
 - Selected paths: `skills/mxplain-verify/SKILL.md` (`SKILL.source.md`), `skills/mxplain-verify/references/verification-rubric.md`, plus `skills/mxplain/scripts/validate_explainer.py` and `skills/mxplain/references/prose-humanize.md` for post-repair revalidation.
-- Relations: complementary quality gate paired after `html-explainer` (`reads: ["explainer_html", "codebase_trace"]`) and also runnable standalone on existing HTML explainers; beside `text-humanize` (audits factual/math/code accuracy rather than rewriting standalone prose). Source paths: `skills/mxplain-verify/SKILL.md` Steps 1–4.
+- Relations: complementary quality gate paired after `html-explainer` (`reads: ["explainer_html", "codebase_trace"]`) and also runnable standalone on existing HTML explainers. Source paths: `skills/mxplain-verify/SKILL.md` Steps 1–4.

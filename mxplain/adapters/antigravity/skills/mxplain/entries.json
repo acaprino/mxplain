@@ -2,7 +2,7 @@
   "entries": [
     {
       "name": "mxplain-explain",
-      "description": "Use when explaining a concept, research paper, article, PDF, or technical process as a verified, offline single-file interactive HTML page with Feynman depth, ADHD-friendly rhythm, operable SVG/Canvas visuals, X-vs-Y tables, and natural prose. Not for short chat-only answers or standalone verification of an existing explainer.",
+      "description": "Use when explaining a concept, research paper, article, PDF, or technical process as a verified, offline single-file interactive HTML page with Feynman depth, ADHD-friendly rhythm, operable SVG/Canvas visuals, X-vs-Y tables, and natural prose. Not for short chat-only answers, standalone prose humanization, or standalone verification of an existing explainer.",
       "capabilities": [
         "html-explainer",
         "explainer-verify"
@@ -28,17 +28,6 @@
       ],
       "absorbs": [
         "mxplain-verify"
-      ]
-    },
-    {
-      "name": "mxplain-humanize",
-      "description": "Use when asked to humanize, de-AI, make natural or polish the prose of an existing text or file in any language (an article, post, email, reply or documentation), to make it clearer or flow better, or to correct only its errors, without adding facts; returns the complete final text with changes and open points and writes a file only on your choice. Not for authoring interactive HTML explainers from scratch, translating, or refactoring source code.",
-      "capabilities": [
-        "text-humanize"
-      ],
-      "absorbs": [
-        "text-humanizer",
-        "humanize"
       ]
     }
   ]

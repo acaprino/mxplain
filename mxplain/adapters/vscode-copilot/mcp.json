@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "mxplain-coordinator": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "<path of this folder>/skills/mxplain/muro.py",
+        "coordinator-server"
+      ],
+      "env": {}
+    }
+  }
+}

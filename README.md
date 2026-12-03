@@ -45,16 +45,15 @@ agy plugin install <path-to-mxplain>/mxplain/adapters/antigravity
 - **Muro desktop:** **Sync -> Add plugin** -> `https://github.com/acaprino/mxplain` (or choose `mxplain.mp` locally).
 - **OpenCode, Pi, Hermes, VS Code Copilot:** follow `mxplain/adapters/<harness>/INSTALL.md` or run `muro project extract mxplain.mp --harness <harness> --out <dir>`.
 
-## What Is Inside (`0.0.1`)
+## What Is Inside (`0.1.1`)
 
-`mxplain.mp` is the single Muro source of truth (pinned to `acaprino/mxplain@v0.0.1` and `acaprino/text-humanizer@c4d8276`, MIT, zero always-on session text, zero active hooks). Pushing `mxplain.mp` to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml) to validate, rebuild `mxplain/`, regenerate `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, and `releases/<tag>.md`, and publish the GitHub Release (`mxplain-v<version>`).
+`mxplain.mp` is the single Muro source of truth (pinned to `acaprino/mxplain@v0.0.1`, MIT, zero always-on session text, zero active hooks). Pushing `mxplain.mp` to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml) to validate, rebuild `mxplain/`, regenerate `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, and `releases/<tag>.md`, and publish the GitHub Release (`mxplain-v<version>`).
 
 | Capability | Discovery Entry | Purpose |
 | :--- | :--- | :--- |
-| **`html-explainer`** | `mxplain-explain` | Turns concepts, papers, articles, PDFs, processes, or codebase traces into verified single-file interactive HTML + natural prose (`prose-humanize.md` + `text-humanizer` references) + `validate_explainer.py` check |
+| **`html-explainer`** | `mxplain-explain` | Turns concepts, papers, articles, PDFs, processes, or codebase traces into verified single-file interactive HTML + natural prose + `validate_explainer.py` check |
 | **`codebase-explainer`** | `mxplain-codebase` | Traces bug fixes, diffs, modules, and repositories hop by hop with verified `file:line` citations, verbatim snippets, and failure edges |
 | **`explainer-verify`** | `mxplain-verify` | Claim-by-claim anti-hallucination quality gate auditing facts, formulas, interactive JS math parity, analogies, and code references |
-| **`text-humanize`** | `mxplain-humanize` | Makes existing prose or files in any language read as written by a person without inventing content (25 local patterns, `docs`/`business`/`personal` registers, `proofread`/`light`/`full` levels, native Italian profile, confirmation-gated file write-back) |
 
 - **Offline Guide:** [`mxplain/GUIDE.html`](mxplain/GUIDE.html)
 - **Live Example:** [`examples/transformer-attention.html`](examples/transformer-attention.html) (Transformer Scaled Dot-Product & Multi-Head Attention, in Italian)
