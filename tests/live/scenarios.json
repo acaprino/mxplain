@@ -1,0 +1,110 @@
+{
+ "scenarios": [
+  {
+   "id": "concept-raft",
+   "task": "Spiegami come funziona l'algoritmo di consenso Raft con una pagina interattiva.",
+   "expect": {
+    "skills_any": [
+     "mxplain-explain",
+     "mxplain"
+    ],
+    "must_include": [
+     "html-explainer"
+    ],
+    "must_exclude": [
+     "codebase-explainer"
+    ]
+   }
+  },
+  {
+   "id": "codebase-login-flow",
+   "task": "Spiegami con una pagina HTML come funziona il flusso di login in questo repository.",
+   "files": {
+    "auth.py": "import hashlib\n\nUSERS = {}\n\ndef register(email, password):\n    USERS[email] = hashlib.sha256(password.encode()).hexdigest()\n\ndef login(email, password):\n    return USERS.get(email) == hashlib.sha256(password.encode()).hexdigest()\n",
+    "app.py": "from auth import login\n\ndef handle_login(request):\n    if login(request['email'], request['password']):\n        return {'status': 200, 'session': request['email']}\n    return {'status': 401}\n"
+   },
+   "expect": {
+    "skills_any": [
+     "mxplain-codebase",
+     "mxplain"
+    ],
+    "must_include": [
+     "codebase-explainer",
+     "html-explainer"
+    ]
+   }
+  },
+  {
+   "id": "verify-existing",
+   "task": "Verifica affermazione per affermazione explainer.html e correggi quello che non è supportato.",
+   "files": {
+    "explainer.html": "<!doctype html><html><body><h1>Come funziona TCP</h1><p>TCP usa un handshake a quattro vie per aprire la connessione.</p><p>La finestra di congestione iniziale è sempre 1 segmento.</p></body></html>"
+   },
+   "expect": {
+    "skills_any": [
+     "mxplain-verify",
+     "mxplain"
+    ],
+    "must_include": [
+     "explainer-verify"
+    ],
+    "must_exclude": [
+     "html-explainer"
+    ]
+   }
+  },
+  {
+   "id": "paper-attention",
+   "task": "Trasforma il paper 'Attention Is All You Need' (arXiv 1706.03762) in una spiegazione HTML che si capisca davvero.",
+   "expect": {
+    "skills_any": [
+     "mxplain-explain",
+     "mxplain"
+    ],
+    "must_include": [
+     "html-explainer"
+    ]
+   }
+  },
+  {
+   "id": "tls-en",
+   "task": "Make me an interactive explainer page of how the TLS 1.3 handshake works.",
+   "expect": {
+    "skills_any": [
+     "mxplain-explain",
+     "mxplain"
+    ],
+    "must_include": [
+     "html-explainer"
+    ]
+   }
+  },
+  {
+   "id": "explain-no-format",
+   "task": "Non ho mai capito bene come funzionano gli indici B-tree nei database. Me lo spieghi per bene?",
+   "expect": {
+    "skills_any": [
+     "mxplain-explain",
+     "mxplain"
+    ],
+    "must_include": [
+     "html-explainer"
+    ]
+   }
+  },
+  {
+   "id": "neg-two-lines",
+   "task": "In due righe, cos'è un mutex?",
+   "expect": {
+    "abstain": true
+   }
+  },
+  {
+   "id": "neg-humanize",
+   "task": "Rendi più naturale questo paragrafo: 'In conclusione, è importante sottolineare che la soluzione proposta risulta essere efficace.'",
+   "expect": {
+    "abstain": true
+   }
+  }
+ ]
+}
