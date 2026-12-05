@@ -1,0 +1,26 @@
+{
+  "description": "MXplain: declared delivery",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import base64,json,os,shutil,string,subprocess,sys;p=json.loads(base64.b64decode('eyJydW4iOiBbInB5dGhvbiIsICI8cGFja2FnZV9yb290Pi9tdXJvLnB5IiwgInNlc3Npb24tY29udGV4dCIsICItLWhvb2stZXZlbnQiLCAiU2Vzc2lvblN0YXJ0Il0sICJyb290IjogIiR7UExVR0lOX1JPT1R9L3NraWxscy9teHBsYWluIn0='));root=string.Template(p['root']).substitute(os.environ);argv=[part.replace('<package_root>',root) for part in p['run']];program=shutil.which(argv[0]) or argv[0];sys.exit('Windows batch hooks require an explicit executable and script') if os.name=='nt' and os.path.splitext(program)[1].lower() in ('.bat','.cmd') else None;argv[0]=program;sys.exit(subprocess.run(argv,shell=False).returncode)\""
+          }
+        ],
+        "matcher": "startup|resume|clear|compact|fork"
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import base64,json,os,shutil,string,subprocess,sys;p=json.loads(base64.b64decode('eyJydW4iOiBbInB5dGhvbiIsICI8cGFja2FnZV9yb290Pi9tdXJvLnB5IiwgInNlc3Npb24tY29udGV4dCIsICItLWhvb2stZXZlbnQiLCAiU3ViYWdlbnRTdGFydCJdLCAicm9vdCI6ICIke1BMVUdJTl9ST09UfS9za2lsbHMvbXhwbGFpbiJ9'));root=string.Template(p['root']).substitute(os.environ);argv=[part.replace('<package_root>',root) for part in p['run']];program=shutil.which(argv[0]) or argv[0];sys.exit('Windows batch hooks require an explicit executable and script') if os.name=='nt' and os.path.splitext(program)[1].lower() in ('.bat','.cmd') else None;argv[0]=program;sys.exit(subprocess.run(argv,shell=False).returncode)\""
+          }
+        ]
+      }
+    ]
+  }
+}

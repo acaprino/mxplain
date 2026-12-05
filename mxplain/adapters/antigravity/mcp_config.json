@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "mxplain-coordinator": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/skills/mxplain/muro.py",
+        "coordinator-server"
+      ],
+      "env": {}
+    }
+  }
+}

@@ -1,0 +1,13 @@
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: ['*.mp']
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  store:
+    uses: acaprino/muro/.github/workflows/project-store.yml@626b6b1e8d251cdb6613c05dcc481c376360c65a
+    with:
+      packaged_inputs: true
+      muro_ref: 626b6b1e8d251cdb6613c05dcc481c376360c65a

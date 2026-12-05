@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "name": "mxplain-explain",
+      "description": "Use when explaining a concept, research paper, article, PDF, or technical process as a verified, offline single-file interactive HTML page with Feynman depth, ADHD-friendly rhythm, operable SVG/Canvas visuals, X-vs-Y tables, and natural prose. Not for short chat-only answers, standalone prose humanization, or standalone verification of an existing explainer.",
+      "capabilities": [
+        "html-explainer",
+        "explainer-verify"
+      ]
+    },
+    {
+      "name": "mxplain-codebase",
+      "description": "Use when explaining a bug fix, PR/diff, repository overview, module, or execution flow in real source code as a verified interactive HTML explainer grounded in exact file:line citations, verbatim micro-snippets, Architecture Delta diagrams, and execution steppers. Not for non-code concepts or standalone verification of an existing HTML file.",
+      "capabilities": [
+        "codebase-explainer",
+        "html-explainer",
+        "explainer-verify"
+      ],
+      "absorbs": [
+        "mxplain-codebase"
+      ]
+    },
+    {
+      "name": "mxplain-verify",
+      "description": "Use when running a claim-by-claim anti-hallucination audit on an existing HTML explainer or draft against primary sources, real source code, or direct computation, repairing or cutting unsupported claims and stamping the verification ledger. Not for authoring a brand-new explainer from scratch.",
+      "capabilities": [
+        "explainer-verify"
+      ],
+      "absorbs": [
+        "mxplain-verify"
+      ]
+    }
+  ]
+}
