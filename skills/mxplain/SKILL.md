@@ -114,6 +114,16 @@ Non-negotiable technical constraints:
   (never fake hardcoded animations that contradict the prose), and ensure full
   keyboard accessibility.
 
+When motion or a spatial model makes the mechanism easier to understand, add a
+compatible standalone Visualize Studio scene using `scripts/embed_visualize.py`.
+Place `<!-- mxplain-visualize:demo -->` next to the native figure in the mechanism
+section. Keep the native figure usable with reduced motion. Verify the player
+with `scripts/check_visualize.py` in offline Chrome and compare the simulated states
+with independent sources or calculations. Node.js is required for embedded
+JavaScript checks. The browser check uses Python Playwright and local Chrome.
+Use the native figure when Visualize is optional and its runtime is unavailable.
+If the user requires Visualize, ask before choosing another renderer.
+
 Save the file in the workspace with a clean kebab-case filename (e.g.,
 `<topic>-explainer.html` or the path the user requested).
 

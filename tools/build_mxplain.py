@@ -1,0 +1,110 @@
+"""Rebuild an MXplain .mp, including its workflow policy and offline player tools."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MURO_REVISION = "0600bd186cf7cbb2a15bfd3600f49c58c86d4d55"
+PLAYER_TOOLS = ("validate_explainer.py", "embed_visualize.py", "check_visualize.py", "visualize_venturi.mjs")
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def stage_factory(muro_repository: Path, temporary: Path) -> Path:
+    pin_archive = temporary / "factory.zip"
+    subprocess.run(
+        ["git", "-C", str(muro_repository), "archive", "--format=zip", f"--output={pin_archive}",
+         MURO_REVISION, "muro", "prompts", "LICENSE"],
+        check=True,
+    )
+    factory = temporary / "factory"
+    with ZipFile(pin_archive) as archive:
+        archive.extractall(factory)
+    return factory
+
+
+def stage_mxplain(work: Path, factory: Path) -> None:
+    metadata = json.loads((work / "project.json").read_text(encoding="utf-8"))
+    if metadata["slug"] != "mxplain":
+        raise ValueError("The draft must be an unpacked MXplain project.")
+    runtime = work / "muro"
+    shutil.copytree(factory / "muro", runtime)
+    for name in ("runtime.py", "routing.py"):
+        file = runtime / name
+        file.write_bytes(file.read_bytes().replace(b"\r\n", b"\n"))
+    subprocess.run(["git", "apply", str(ROOT / "tools" / "muro-mxplain.patch")], cwd=work, check=True)
+    shutil.copyfile(ROOT / "tools" / "mxplain_workflow.py", runtime / "mxplain_workflow.py")
+    shutil.copyfile(factory / "LICENSE", runtime / "MURO-LICENSE")
+    assets = work / "capabilities" / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    for name in PLAYER_TOOLS:
+        shutil.copyfile(ROOT / "skills" / "mxplain" / "scripts" / name, assets / name)
+
+
+def build(
+    base: Path, output: Path, muro_repository: Path, draft: Path | None, step: str
+) -> None:
+    original_digest = sha256(base)
+    if output != base and output.exists():
+        raise FileExistsError(f"Output already exists: {output}")
+    with tempfile.TemporaryDirectory(prefix="mxplain-build-", dir=output.parent) as folder:
+        temporary = Path(folder)
+        factory = stage_factory(muro_repository, temporary)
+        env = dict(os.environ, TEMP=folder, TMP=folder)
+
+        def muro(*args: str) -> None:
+            subprocess.run([sys.executable, "-B", "-m", "muro", "project", *args],
+                           cwd=factory, env=env, check=True)
+
+        candidate = temporary / "mxplain.mp"
+        shutil.copyfile(base, candidate)
+        work = temporary / "work"
+        if draft is None:
+            muro("unpack", str(candidate), "--out", str(work))
+        else:
+            shutil.copytree(draft, work, ignore=shutil.ignore_patterns(".muro", "muro", "inputs", "release"))
+        stage_mxplain(work, factory)
+        muro("commit", str(work), "--out", str(candidate), "--expect-digest", original_digest,
+             "--packaged-inputs", "--step", step, "--operation", "Rebuild MXplain with audit and player tools")
+        muro("verify", str(candidate), "--cache", str(temporary / "verify-cache"))
+        if sha256(base) != original_digest or (output != base and output.exists()):
+            raise RuntimeError("The input or output changed while the package was being built.")
+        os.replace(candidate, output)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--muro-repo", type=Path, required=True)
+    parser.add_argument("--base", type=Path, default=ROOT / "mxplain.mp")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--draft", type=Path, help="Unpacked MXplain project containing optional capability edits")
+    parser.add_argument("--step", default="none", choices=("none", "patch", "minor", "major"))
+    args = parser.parse_args(argv)
+    try:
+        base = args.base.resolve(strict=True)
+        output = args.output.resolve() if args.output else base
+        build(base, output, args.muro_repo.resolve(strict=True), args.draft, args.step)
+    except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
+        parser.exit(1, f"MXplain build: {exc}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -18,7 +18,7 @@ class MuroStoreTests(unittest.TestCase):
                 archive.read("mimetype").decode("utf-8").strip(),
                 "application/vnd.muro.project+zip",
             )
-            self.assertIn("project.json", names)
+            packaged_version = json.loads(archive.read("project.json"))["version"]
             self.assertIn("sources.json", names)
             self.assertIn("release/mxplain/adapters/claude-code/.claude-plugin/plugin.json", names)
             self.assertIn("release/mxplain/adapters/codex/.codex-plugin/plugin.json", names)
@@ -35,15 +35,16 @@ class MuroStoreTests(unittest.TestCase):
         self.assertEqual(codex_mp["name"], "mxplain")
         self.assertEqual(codex_mp["plugins"][0]["source"]["path"], "./mxplain/adapters/codex")
 
-        # Built Muro adapters staged at root mxplain/
-        for host in ("claude-code", "codex", "antigravity"):
-            self.assertTrue((ROOT / "mxplain" / "adapters" / host / "INSTALL.md").is_file(), host)
+        # Each marketplace source resolves to an installable plugin manifest.
+        adapters = ROOT / "mxplain" / "adapters"
+        for manifest in ("claude-code/.claude-plugin/plugin.json", "codex/.codex-plugin/plugin.json",
+                         "antigravity/plugin.json"):
+            self.assertTrue((adapters / manifest).is_file(), manifest)
 
         # Gemini CLI root extension
         gemini_ext = json.loads((ROOT / "gemini-extension.json").read_text(encoding="utf-8"))
         self.assertEqual(gemini_ext["name"], "mxplain")
-        for skill in ("mxplain", "mxplain-codebase", "mxplain-verify", "mxplain-humanize"):
-            self.assertTrue((ROOT / "skills" / skill / "SKILL.md").is_file(), skill)
+        self.assertEqual(gemini_ext["version"], packaged_version)
 
         # Store release workflow
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")

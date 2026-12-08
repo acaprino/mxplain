@@ -21,11 +21,19 @@ EM_DASH_PROSE_RE = re.compile(r"—|\s--\s|\s-\s")
 CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 CSS_IMPORT_RE = re.compile(r"@import\b", re.IGNORECASE)
 CSS_EXT_URL_RE = re.compile(r"url\(\s*['\"]?\s*(?:https?:)?//", re.IGNORECASE)
+CSS_URL_RE = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\)""", re.IGNORECASE)
 ADHD_WARN_WORDS = 75
 ADHD_ERROR_WORDS = 110
 SVG_NODE_BUDGET = 9
 SVG_DEFS_CONTAINERS = frozenset({"defs", "symbol", "marker", "pattern", "clippath", "mask"})
 JS_VALIDATABLE_TYPES = {"", "text/javascript", "application/javascript", "module"}
+EMBEDDED_PLAYER_CSP = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; "
+    "object-src 'none'; base-uri 'none'; form-action 'none'"
+)
+OFFLINE_CSP_DIRECTIVES = frozenset(EMBEDDED_PLAYER_CSP.split("; "))
+PLAYER_SCRIPT_TYPES = JS_VALIDATABLE_TYPES | {"application/json", "application/ld+json"}
 
 # HTML5 tags that implicitly close an open <p> element
 P_CLOSING_START_TAGS = frozenset(
@@ -83,10 +91,13 @@ P_CLOSING_END_TAGS = frozenset(
     }
 )
 
-EXTERNAL_MEDIA_TAGS = frozenset({"img", "iframe", "source", "audio", "video", "embed"})
+EXTERNAL_MEDIA_TAGS = frozenset({"img", "source", "audio", "video", "embed"})
 
 
 class ExplainerHTMLParser(HTMLParser):
+    # HTML treats iframe fallback markup as raw text, even inside a template.
+    CDATA_CONTENT_ELEMENTS = (*HTMLParser.CDATA_CONTENT_ELEMENTS, "iframe")
+
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.has_doctype = False
@@ -96,6 +107,7 @@ class ExplainerHTMLParser(HTMLParser):
         self.title_chunks: list[str] = []
         self.styles: list[str] = []
         self.scripts: list[tuple[str, str]] = []
+        self.iframes: list[list[tuple[str, str | None]]] = []
         self.external_deps: list[str] = []
         self.layers: set[str] = set()
         self.has_context = False
@@ -208,6 +220,8 @@ class ExplainerHTMLParser(HTMLParser):
             self._in_script = True
             self._script_type = attr_map.get("type", "").strip().lower().split(";", 1)[0].strip()
             self._script_buf = []
+        elif t == "iframe":
+            self.iframes.append(attrs)
         elif t == "link":
             href = attr_map.get("href", "").strip()
             rel = attr_map.get("rel", "").lower()
@@ -378,6 +392,122 @@ class ExplainerHTMLParser(HTMLParser):
         self.visible_text_chunks.append(data)
 
 
+def _player_css_errors(css: str) -> list[str]:
+    css = CSS_COMMENT_RE.sub("", css)
+    errors = []
+    if CSS_IMPORT_RE.search(css):
+        errors.append("CSS @import is not allowed in an embedded player.")
+    for parts in CSS_URL_RE.findall(css):
+        url = "".join(parts).strip()
+        if url and not (url.startswith("#") or DATA_URI_RE.match(url)):
+            errors.append(f"Non-inline CSS url({url[:160]}) is not allowed in an embedded player.")
+    return errors
+
+
+class EmbeddedPlayerHTMLParser(ExplainerHTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.errors: list[str] = []
+        self._in_head = False
+        self._policy_too_late = False
+        self._has_offline_policy = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = {key: value or "" for key, value in attrs}
+        super().handle_starttag(tag, attrs)
+        if len(attr_map) != len(attrs):
+            self.errors.append(f"Duplicate attributes on <{tag}>.")
+        if tag == "head":
+            self._in_head = True
+        if tag == "meta":
+            self._check_meta(attr_map)
+        elif tag not in {"html", "head"}:
+            self._policy_too_late = True
+
+        if tag in {"applet", "base", "embed", "frame", "iframe", "object"}:
+            self.errors.append(f"Nested or external content is not allowed (<{tag}>).")
+        for key, value in attr_map.items():
+            self._check_attribute(tag, key, value.strip())
+        if tag == "script" and self._script_type not in PLAYER_SCRIPT_TYPES:
+            self.errors.append(f"Unsupported embedded <script> type '{self._script_type}'.")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self._in_head = False
+        super().handle_endtag(tag)
+
+    def _check_meta(self, attrs: dict[str, str]) -> None:
+        equiv = attrs.get("http-equiv", "").strip().lower()
+        if equiv == "refresh":
+            self.errors.append("Meta refresh is not allowed in an embedded player.")
+        if equiv == "content-security-policy" and self._in_head and not self._policy_too_late:
+            directives = {
+                " ".join(part.split()) for part in attrs.get("content", "").split(";") if part.strip()
+            }
+            if directives == OFFLINE_CSP_DIRECTIVES:
+                self._has_offline_policy = True
+
+    def _check_attribute(self, tag: str, key: str, value: str) -> None:
+        if key in {"style", "fill", "stroke", "filter", "mask", "clip-path"} or key.startswith("marker-"):
+            self.errors.extend(_player_css_errors(value))
+        if key.startswith("on"):
+            self.errors.append(f"Inline event handler '{key}' is not allowed in an embedded player.")
+        elif key == "src" and (tag == "script" or value and not DATA_URI_RE.match(value)):
+            self.errors.append(f"Non-inline <{tag} src='{value[:160]}'> is not allowed.")
+        elif key in {"poster", "background"} and value and not DATA_URI_RE.match(value):
+            self.errors.append(f"Non-inline <{tag} {key}='{value[:160]}'> is not allowed.")
+        elif key in {"srcset", "imagesrcset", "action", "formaction", "ping"} and value:
+            self.errors.append(f"Attribute '{key}' is not allowed in an embedded player.")
+        elif key in {"href", "xlink:href"} and not value.startswith("#"):
+            if tag in {"a", "area", "script", "link"} or value and not DATA_URI_RE.match(value):
+                self.errors.append(f"Non-inline <{tag} {key}='{value[:160]}'> is not allowed.")
+
+    def close(self) -> None:
+        super().close()
+        if not self._has_offline_policy:
+            self.errors.append("An offline Content-Security-Policy must appear in <head> before player content.")
+        if self._in_script or self._in_style:
+            self.errors.append("Unclosed inline <script> or <style> in embedded player.")
+        for style in self.styles:
+            self.errors.extend(_player_css_errors(style))
+
+
+def _check_player_frames(
+    frames: list[list[tuple[str, str | None]]], *, check_js: bool
+) -> list[str]:
+    errors: list[str] = []
+    for idx, attrs in enumerate(frames, start=1):
+        player_errors = []
+        attr_map = {name: value or "" for name, value in attrs}
+        srcdoc = attr_map.get("srcdoc", "")
+        if len(attr_map) != len(attrs):
+            player_errors.append("Duplicate attributes on <iframe>.")
+        if not srcdoc.strip() or "src" in attr_map:
+            player_errors.append("<iframe> requires a nonempty srcdoc and must not set src.")
+        if not attr_map.get("title", "").strip():
+            player_errors.append("<iframe> requires a nonempty accessible title.")
+        if attr_map.get("sandbox", "").lower().split() != ["allow-scripts"]:
+            player_errors.append('Use sandbox="allow-scripts" for the embedded player.')
+        if (
+            {"allow", "allowfullscreen", "allowpaymentrequest"} & attr_map.keys()
+            or any(name.startswith("on") for name in attr_map)
+        ):
+            player_errors.append("<iframe> must not grant permissions or use inline event handlers.")
+        if not player_errors:
+            player = EmbeddedPlayerHTMLParser()
+            player.feed(srcdoc)
+            player.close()
+            player_errors.extend(player.errors)
+            if any(script_type in JS_VALIDATABLE_TYPES for script_type, _ in player.scripts):
+                if check_js:
+                    js_errors, js_warnings = _check_js_syntax(player.scripts)
+                    player_errors.extend(js_errors + js_warnings)
+                else:
+                    player_errors.append("Embedded player JavaScript syntax checking cannot be skipped.")
+        errors.extend(f"Embedded player #{idx}: {error}" for error in player_errors)
+    return errors
+
+
 def _extract_js_error_summary(stderr: str) -> str:
     lines = [ln.strip() for ln in stderr.splitlines() if ln.strip()]
     for ln in lines:
@@ -452,6 +582,7 @@ def validate_html(html_text: str, *, check_js: bool = True) -> dict[str, Any]:
         errors.append("Missing or empty <title> element.")
     for dep in parser.external_deps:
         errors.append(f"External or non-inline dependency violates self-contained rule: {dep}")
+    errors.extend(_check_player_frames(parser.iframes, check_js=check_js))
 
     clean_css = CSS_COMMENT_RE.sub("", "\n".join(parser.styles))
     if CSS_IMPORT_RE.search(clean_css):
@@ -590,6 +721,10 @@ def validate_html(html_text: str, *, check_js: bool = True) -> dict[str, Any]:
             "tables": parser.tables,
             "details": parser.details,
             "scripts": len(parser.scripts),
+            "embedded_players": len(parser.iframes),
+            "visualize_players": sum(
+                "data-mxplain-visualize" in dict(attrs) for attrs in parser.iframes
+            ),
         },
     }
 
