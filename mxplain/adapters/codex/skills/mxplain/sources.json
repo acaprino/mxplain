@@ -3,8 +3,8 @@
     "slug": "mxplain",
     "name": "MXplain",
     "command": "mxplain",
-    "version": "0.0.1",
-    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim.",
+    "version": "0.1.5",
+    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim. A request that combines auditing an existing explainer with creating a separate explainer uses this single coordinator entry, including when creation is conditional.",
     "replaces": [
       "mxplain-codebase",
       "mxplain-verify"

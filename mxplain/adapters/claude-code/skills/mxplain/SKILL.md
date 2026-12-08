@@ -1,12 +1,12 @@
 ---
 name: mxplain
-description: Use when work spans multiple MXplain areas (explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim) or fits no single mxplain-* skill. MXplain multi-area coordinator; for one area invoke that mxplain-* skill instead. Never invoke a skill it absorbs; its entries name them.
+description: Use when work spans multiple MXplain areas (explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim. A request that combines auditing an existing explainer with creating a separate explainer uses this single coordinator entry, including when creation is conditional) or fits no single mxplain-* skill. MXplain multi-area coordinator; for one area invoke that mxplain-* skill instead. Never invoke a skill it absorbs; its entries name them.
 allowed-tools: Bash(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) Bash(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) PowerShell(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) PowerShell(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) Read(${CLAUDE_PLUGIN_ROOT}/**) Read(/${CLAUDE_PLUGIN_ROOT}/**)
 ---
 
 # MXplain
 
-Work in the current checkout. Reuse its dependencies and valid build outputs, and run checks scoped to the task. If the user explicitly requests an isolated checkout, use a Git worktree. Use one directory in system temp only when a tool needs scratch files. Remove the files you created when the task ends or fails. The coordinator's state directory is reserved for its own metadata.
+Work in the current checkout. Reuse its dependencies and valid build outputs, and run checks scoped to the task. If the user explicitly requests an isolated checkout, use a Git worktree. For that request, reuse the worktree already assigned to this task. If a new worktree is needed, use the host's native Git worktree tool when available, or run `git worktree add` if the host has no such tool. Use one directory in system temp only when a tool needs scratch files. When the task ends or fails, remove only the scratch files you created in that directory. The coordinator's state directory is reserved for its own metadata.
 
 
 ## Coordinated work
