@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from html import escape
 from pathlib import Path
 from unittest import mock
 
@@ -12,6 +13,26 @@ SCRIPTS_DIR = ROOT / "skills" / "mxplain" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import validate_explainer
+
+
+PLAYER_POLICY = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; "
+    "object-src 'none'; base-uri 'none'; form-action 'none'"
+)
+
+
+def build_player(body: str, *, head: str = "", policy: str | None = PLAYER_POLICY) -> str:
+    csp = (
+        f'<meta http-equiv="Content-Security-Policy" content="{escape(policy, quote=True)}">'
+        if policy is not None
+        else ""
+    )
+    return f'<!doctype html><html lang="en"><head>{head}{csp}</head><body>{body}</body></html>'
+
+
+def embed_player(document: str, *, attributes: str = 'title="Simulation" sandbox="allow-scripts"') -> str:
+    return f'<iframe {attributes} srcdoc="{escape(document, quote=True)}"></iframe>'
 
 
 def build_valid_html(**overrides) -> str:
@@ -37,6 +58,7 @@ def build_valid_html(**overrides) -> str:
         "table_block",
         "<table><thead><tr><th>Criterion</th><th>Attention</th><th>RNN</th></tr></thead><tbody><tr><th>Parallelism</th><td>Full</td><td>Sequential</td></tr></tbody></table>",
     )
+    player = overrides.get("player", "")
     script_tag = overrides.get(
         "script_tag",
         "<script>(() => { const x = 1 + 1; console.log(x); })();</script>",
@@ -79,6 +101,7 @@ def build_valid_html(**overrides) -> str:
       <p>Compute dot products, scale by square root of dimension, apply softmax.</p>
       <button type="button">Step 1</button>
       {svg_block}
+      {player}
       {table_block}
     </section>
     {verification_block}
@@ -114,6 +137,108 @@ class ValidateExplainerTests(unittest.TestCase):
         self.assertTrue(any("a.css" in e for e in result["errors"]))
         self.assertTrue(any("local.js" in e for e in result["errors"]))
         self.assertTrue(any("@import" in e for e in result["errors"]))
+
+    def test_accepts_a_titled_offline_player_in_an_inert_template(self):
+        body = (
+            '<h1>Simulation</h1><svg><use href="#arrow"></use></svg>'
+            '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="">'
+        )
+        iframe = embed_player(
+            build_player(body),
+            attributes='title="Simulation" sandbox="allow-scripts" data-mxplain-visualize',
+        )
+        content = f"<template>{iframe}</template>"
+        result = validate_explainer.validate_html(build_valid_html(player=content), check_js=False)
+        self.assertTrue(result["ok"], result["errors"])
+        self.assertEqual(result["stats"]["embedded_players"], 1)
+        self.assertEqual(result["stats"]["visualize_players"], 1)
+
+    def test_iframe_requires_inline_document_title_and_restricted_sandbox(self):
+        document = build_player("<p>Simulation</p>")
+        cases = (
+            ('<iframe src="./player.html"></iframe>', "srcdoc"),
+            ('<iframe src="https://example.test/player.html"></iframe>', "srcdoc"),
+            (embed_player(document, attributes='sandbox="allow-scripts"'), "title"),
+            (embed_player(document, attributes='title="Simulation"'), "sandbox"),
+            (embed_player(document, attributes='title="Simulation" sandbox="allow-scripts allow-same-origin"'), "sandbox"),
+            (embed_player(document, attributes='title="Simulation" sandbox="allow-scripts" src="./player.html"'), "src"),
+            (embed_player(document, attributes='title="Simulation" sandbox="allow-scripts" sandbox=""'), "duplicate"),
+            (embed_player(document, attributes='title="Simulation" sandbox="allow-scripts" allow="geolocation"'), "permissions"),
+        )
+        for iframe, error in cases:
+            with self.subTest(error=error, iframe=iframe[:80]):
+                result = validate_explainer.validate_html(build_valid_html(player=iframe), check_js=False)
+                self.assertFalse(result["ok"])
+                self.assertIn(error, " ".join(result["errors"]).lower())
+
+    def test_checks_resources_inside_srcdoc(self):
+        cases = (
+            ('<img src="https://example.test/asset.png">', "asset.png"),
+            ('<track src="./captions.vtt">', "captions.vtt"),
+            ('<img srcset="./fallback.png 2x">', "srcset"),
+            ('<link rel="stylesheet" href="./player.css">', "player.css"),
+            ('<style>@import "./player.css";</style>', "@import"),
+            ('<style>div { background-image: url("./bg.png"); }</style>', "bg.png"),
+            ('<div style="background: url(https://example.test/bg.png)">Hi</div>', "bg.png"),
+            ('<svg><image href="./picture.svg"></image></svg>', "picture.svg"),
+            ('<script src="./player.js"></script>', "player.js"),
+            ('<iframe src="./nested.html"></iframe>', "nested"),
+            ('<a href="./chapter.html">Another page</a>', "chapter.html"),
+            ('<button onclick="doSomething()">Action</button>', "onclick"),
+        )
+        for body, error in cases:
+            with self.subTest(body=body):
+                result = validate_explainer.validate_html(
+                    build_valid_html(player=embed_player(build_player(body))), check_js=False
+                )
+                self.assertFalse(result["ok"])
+                self.assertIn(error, " ".join(result["errors"]))
+
+    def test_requires_offline_csp_before_player_resources(self):
+        cases = (
+            build_player("<p>Simulation</p>", policy=None),
+            build_player("<p>Simulation</p>", policy="default-src https:"),
+            build_player("<p>Simulation</p>", head="<script>let earlier = true;</script>"),
+            build_player("<p>Simulation</p>").replace("<head>", "<head><title>").replace("</head>", "</title></head>"),
+        )
+        for document in cases:
+            with self.subTest(document=document[:100]):
+                result = validate_explainer.validate_html(
+                    build_valid_html(player=embed_player(document)), check_js=False
+                )
+                self.assertFalse(result["ok"])
+                self.assertIn("Content-Security-Policy", " ".join(result["errors"]))
+
+    def test_iframe_fallback_does_not_count_as_the_parent_visual(self):
+        iframe = embed_player(build_player("<canvas></canvas>")).replace(
+            "</iframe>", "<canvas></canvas></iframe>"
+        )
+        result = validate_explainer.validate_html(build_valid_html(svg_block=iframe), check_js=False)
+        self.assertFalse(result["ok"])
+        self.assertIn("Missing operable visual figure", " ".join(result["errors"]))
+
+    def test_player_js_check_cannot_be_skipped(self):
+        page = build_valid_html(player=embed_player(build_player("<script>const step = 1;</script>")))
+        with mock.patch("validate_explainer.shutil.which", return_value=None):
+            result = validate_explainer.validate_html(page)
+        self.assertFalse(result["ok"])
+        self.assertIn("Node.js not found", " ".join(result["errors"]))
+        result = validate_explainer.validate_html(page, check_js=False)
+        self.assertFalse(result["ok"])
+        self.assertIn("cannot be skipped", " ".join(result["errors"]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required to exercise real syntax checking")
+    def test_checks_player_js_syntax_without_requiring_outer_explainer_elements(self):
+        document = build_player('<script type="module">const step = 1;</script>')
+        valid = validate_explainer.validate_html(build_valid_html(player=embed_player(document)))
+        invalid = validate_explainer.validate_html(
+            build_valid_html(player=embed_player(document.replace("= 1", "= ")))
+        )
+        self.assertTrue(valid["ok"], valid["errors"])
+        self.assertFalse(invalid["ok"])
+        errors = " ".join(invalid["errors"])
+        self.assertIn("Embedded player #1", errors)
+        self.assertIn("SyntaxError", errors)
 
     def test_flags_wall_of_text_even_with_unclosed_html5_p_tags(self):
         long_text = " ".join(["word"] * 120)

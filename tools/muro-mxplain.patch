@@ -1,0 +1,159 @@
+--- a/muro/routing.py
++++ b/muro/routing.py
+@@ -7,6 +7,7 @@
+ import re
+ from typing import Any
+ 
++from .mxplain_workflow import require_final_audit
+ from .core import Capability, RouterRow
+ 
+ 
+@@ -145,6 +146,7 @@
+     order_steps = [selection_step_id(selection) for selection in selections]
+     for idx, selection in enumerate(selections):
+         _validate_needs(selection, capabilities[selection["capability"]], order_steps, idx)
++    require_final_audit(selections)
+     return copy.deepcopy(value)
+ 
+ 
+--- a/muro/runtime.py
++++ b/muro/runtime.py
+@@ -21,6 +21,10 @@
+ from .delivery import (PACKAGE_SERVER_ACTION, allows_empty_catalog, discovery_errors, load_delivery, validate_delivery,
+                        unregistered_active_hooks)
+ from .entries import load_entries
++from .mxplain_workflow import (
++    ARTIFACT_KEY, AUDIT, AUDIT_VERDICTS, AUTHOR, LEDGER_KEY, PASSING_VERDICTS,
++    artifact_digest, artifact_path, audit_check_failures, output_object, verify_document,
++)
+ from .state_location import import_legacy_state, legacy_directory, prepare_state_parent, state_directory
+ from .routing import (
+     LEGACY_HANDOFF, STRUCTURED_HANDOFF,
+@@ -606,8 +610,19 @@
+                 verdict = effective.get(step_ref, {}).get(chk)
+                 if verdict is None:
+                     missing.append(f"{step_ref}.{chk}")
+-                elif verdict == "fail":
++                elif verdict == "fail" or (step_capability(step_ref) == AUDIT and verdict == "not-tested"):
+                     failing.append(f"{step_ref}.{chk}")
++            if step_capability(step_ref) == AUDIT:
++                ledger_key, = step_output_keys(step_ref, [LEDGER_KEY])
++                if ledger_key in state["outputs"]:
++                    ledger = output_object(state["outputs"][ledger_key], LEDGER_KEY)
++                    try:
++                        path = artifact_path(ledger, self.project_root)
++                        unchanged = artifact_digest(path) == ledger.get("artifact_sha256")
++                    except (OSError, ValueError):
++                        unchanged = False
++                    if ledger.get("verdict") not in PASSING_VERDICTS or not unchanged:
++                        failing.append(f"{step_ref}.artifact_attestation")
+         return missing, failing
+ 
+     @staticmethod
+@@ -905,6 +920,12 @@
+         if any(key in state["outputs"] for key in step_output_keys(active_step, list(outputs))):
+             raise ValueError("Outputs already recorded; start a new map instead of overwriting evidence")
+         outputs = self._output_texts(cap, outputs)
++        if cap.id == AUTHOR:
++            artifact = output_object(outputs[ARTIFACT_KEY], ARTIFACT_KEY)
++            path = artifact_path(artifact, self.project_root)
++            verify_document(path, self.package_root)
++            artifact["html_path"] = str(path)
++            outputs[ARTIFACT_KEY] = json.dumps(artifact, ensure_ascii=False)
+         stored = dict(zip(step_output_keys(active_step, list(outputs)), outputs.values()))
+         if verify_files:
+             for key, val in outputs.items():
+@@ -937,6 +958,8 @@
+         return {**item, "capability": capability}
+ 
+     def record(self, outputs: dict[str, str], map_id: str, capability: str, verify_files: bool = False) -> dict[str, Any]:
++        if isinstance(capability, str) and step_capability(capability) == AUDIT:
++            raise ValueError("Submit the audit ledger and check evidence together through the step action")
+         if not isinstance(outputs, dict):
+             raise ValueError("Outputs must be a JSON object")
+         self._binding(map_id, capability)
+@@ -971,8 +994,22 @@
+             self._bound(candidate, map_id)
+             stored = self._validate_and_stage_outputs(candidate, payload["outputs"], capability, verify_files=verify_files)
+             staged_checks = [self._validate_check_item(candidate, item, capability) for item in checks_in]
++            candidate["results"].extend(staged_checks)
++            if step_capability(capability) == AUDIT:
++                ledger_key, = step_output_keys(capability, [LEDGER_KEY])
++                ledger = output_object(stored[ledger_key], LEDGER_KEY)
++                blocked_reason = self._audit_result(candidate, capability, ledger, staged_checks)
++                if blocked_reason is not None:
++                    self._write_state(candidate)
++                    remaining = self._plan(
++                        candidate["task"], set(candidate["stack_tokens"]), candidate["classification"],
++                        outputs_override=set(candidate["outputs"]),
++                    )
++                    result = self._step(remaining, candidate)
++                    result.update(mode="blocked", reason=blocked_reason, verification_attempt=ledger)
++                    return result
++                stored[ledger_key] = json.dumps(ledger, ensure_ascii=False)
+             candidate["outputs"].update(stored)
+-            candidate["results"].extend(staged_checks)
+             remaining = self._plan(
+                 candidate["task"],
+                 set(candidate["stack_tokens"]),
+@@ -989,6 +1026,40 @@
+                 return res
+             return self._step(remaining, candidate)
+ 
++    def _audit_result(
++        self, state: dict[str, Any], step_ref: str, ledger: dict[str, Any], checks: list[dict[str, str]],
++    ) -> str | None:
++        verdict = ledger.get("verdict")
++        if not isinstance(verdict, str) or verdict not in AUDIT_VERDICTS:
++            raise ValueError("The audit verdict must be PASS, PASS WITH FIXES or NEEDS SOURCE")
++        ledger.pop("artifact_sha256", None)
++        if verdict == "NEEDS SOURCE":
++            return "The audit needs source evidence. The current audit step can be retried."
++        path = artifact_path(ledger, self.project_root)
++        previous = state["plan"][:state["plan"].index(step_ref)]
++        for prior_step in reversed(previous):
++            prior = step_capability(prior_step)
++            if prior == AUDIT:
++                break
++            if prior == AUTHOR:
++                artifact_key, = step_output_keys(prior_step, [ARTIFACT_KEY])
++                artifact = output_object(state["outputs"][artifact_key], ARTIFACT_KEY)
++                if path != artifact_path(artifact, self.project_root):
++                    raise ValueError("The audit html_path must match the generated explainer")
++                break
++        statuses = {check["name"]: check["status"] for check in checks}
++        if len(statuses) != len(checks):
++            raise ValueError("Submit exactly one check result for each applicable audit check")
++        required = self._step_checks(state["classification"], step_ref)
++        conditions = self._step_conditions(state["classification"], step_ref)
++        if missing := audit_check_failures(required, conditions, statuses, embedded_player=False):
++            return "Required audit evidence is pending: " + ", ".join(missing)
++        digest, embedded = verify_document(path, self.package_root, browser_audit=True)
++        if missing := audit_check_failures(required, conditions, statuses, embedded):
++            return "The embedded simulation requires audit evidence: " + ", ".join(missing)
++        ledger.update(html_path=str(path), artifact_sha256=digest)
++        return None
++
+     def native_inputs(self, capability: str) -> dict[str, Any]:
+         """Return the saved inputs declared by the host's chosen capability, without starting work."""
+         if not isinstance(capability, str) or capability not in self.capabilities:
+@@ -1004,6 +1075,8 @@
+             raise ValueError("Outputs must be a JSON object")
+         if not isinstance(capability, str) or capability not in self.capabilities:
+             raise ValueError(f"Unknown capability for direct output handoff: {capability}")
++        if capability in {AUTHOR, AUDIT}:
++            raise ValueError("HTML authoring and verification require an active MXplain map")
+         outputs = self._output_texts(self.capabilities[capability], outputs)
+         with self._transaction():
+             if self._has_active_map():
+@@ -1059,6 +1132,10 @@
+         with self._transaction():
+             candidate = copy.deepcopy(self._state())
+             self._bound(candidate, map_id)
++            if step_capability(capability) == AUDIT:
++                ledger_key, = step_output_keys(capability, [LEDGER_KEY])
++                if ledger_key in candidate["outputs"]:
++                    raise ValueError("Verified audit evidence belongs to a completed step; start a new audit to change it")
+             staged = [self._validate_check_item(candidate, item, capability) for item in items]
+             candidate["results"].extend(staged)
+             self._write_state(candidate)

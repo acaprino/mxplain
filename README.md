@@ -45,9 +45,17 @@ agy plugin install <path-to-mxplain>/mxplain/adapters/antigravity
 - **Muro desktop:** **Sync -> Add plugin** -> `https://github.com/acaprino/mxplain` (or choose `mxplain.mp` locally).
 - **OpenCode, Pi, Hermes, VS Code Copilot:** follow `mxplain/adapters/<harness>/INSTALL.md` or run `muro project extract mxplain.mp --harness <harness> --out <dir>`.
 
-## What Is Inside (`0.1.1`)
+## Animated explanations in 0.1.5
 
-`mxplain.mp` is the single Muro source of truth (pinned to `acaprino/mxplain@v0.0.1`, MIT, zero always-on session text, zero active hooks). Pushing `mxplain.mp` to `main` runs [`.github/workflows/release.yml`](.github/workflows/release.yml) to validate, rebuild `mxplain/`, regenerate `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, and `releases/<tag>.md`, and publish the GitHub Release (`mxplain-v<version>`).
+Ask for an animation when the reader needs to see a change over time or explore how one control affects another. For example, “Create an offline explainer of a Venturi atomizer. Let me change the pump speed and nozzle width and see when liquid starts to lift.” A static comparison or code trace can use the native SVG or Canvas visual.
+
+The reader opens the optional Visualize player with a button. It runs inside the same HTML file, starts paused, and works offline. With reduced motion enabled, the reader gets the native visual and the player stays unloaded. The supported Venturi build uses the unrounded pressure to decide whether liquid lifts. At 48% pump speed and a 0.7 mm nozzle it shows `No lift`. [Visualize source at the supported revision](https://github.com/Aaryan1524/Visualize/tree/688a8640815cfe7de3264bc7b822ca398dfc6089)
+
+The coordinator requires a final `explainer-verify` step for every generated page. The audit records the HTML path and SHA-256. Missing evidence, an untested required check, or a `NEEDS SOURCE` verdict keeps the audit open. Correct the page or supply the source and retry that step. An embedded player also requires a passing offline browser check.
+
+## What Is Inside
+
+`mxplain.mp` contains the pinned MXplain skill sources, the coordinator, the routing cases and the installable adapters. The store workflow publishes the adapters and both marketplace manifests from that archive. The GitHub release includes the project file, a ZIP of the extracted plugin and a SHA-256 checksum for each download. [Release workflow](.github/workflows/release.yml) · [Download MXplain 0.1.5](https://github.com/acaprino/mxplain/releases/tag/mxplain-v0.1.5)
 
 | Capability | Discovery Entry | Purpose |
 | :--- | :--- | :--- |
@@ -70,26 +78,30 @@ agy plugin install <path-to-mxplain>/mxplain/adapters/antigravity
 
 ## Changing & Releasing MXplain
 
-Open `mxplain.mp` in Muro, update the project there, and release:
+Inspect `mxplain.mp` in Muro. Rebuild the archive with the pinned Muro source whenever the capabilities, validator, workflow checks, or Visualize helpers change. The builder includes the audit checks in each adapter.
 
 ```sh
-muro project release mxplain.mp
+python tools/build_mxplain.py --muro-repo <muro-checkout> --step patch
 ```
 
-Do not edit `mxplain/`, `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`, or `releases/` by hand: the next release replaces them from `mxplain.mp`.
+Use `--draft <unpacked-project>` to include edits to the archive's capabilities or routing cases. To publish, push the verified `mxplain.mp` to `main`. GitHub Actions runs the store tests, refreshes the generated files, tags the release and uploads the assets.
 
 ## Verification & Tests
 
-Run the local test suite (Python 3 stdlib; Node.js optional for JS syntax checks):
+Run the Python regressions and the example validator with Python 3 and Node.js available.
 
 ```sh
-python -m unittest discover -s tests -v
+python -m pytest -q tests
 python skills/mxplain/scripts/validate_explainer.py examples/transformer-attention.html
 ```
 
-Run with an unpacked `mxplain.mp` (as GitHub Actions `project-store.yml` does):
+To include the packaged catalog and cross-host routing tests, set `MURO_ROOT` to a Muro checkout and `MURO_PROJECT` to the unpacked project. For example, in a POSIX shell run
 
 ```sh
-PYTHONPATH=$MURO python -m muro project unpack mxplain.mp --out <folder>
-MURO_ROOT=$MURO MURO_PROJECT=<folder> python -m pytest -q tests
+PYTHONPATH="$MURO_ROOT" python -m muro project unpack mxplain.mp --out "$MURO_PROJECT"
+MURO_ROOT="$MURO_ROOT" MURO_PROJECT="$MURO_PROJECT" python -m pytest -q tests
 ```
+
+For the full Venturi model test, set `MXPLAIN_VISUALIZE_HOME` to the pinned Visualize checkout with `esbuild@0.28.2` and `three@0.187.0` resolvable from it. Run `node --test tests/visualize_venturi.test.mjs` with Node.js 24 to check all 810 pump and nozzle settings.
+
+For a finished page with an embedded player, install Python Playwright and Chrome or Chromium, then run `python skills/mxplain/scripts/check_visualize.py explainer.html`. The check exercises keyboard controls, offline playback and reduced motion at desktop and mobile widths. Set `CHROME_PATH` to select a browser executable.

@@ -10,6 +10,8 @@ recorded, and the map completes only once every check has a result.
 """
 import json
 import os
+from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -21,9 +23,9 @@ from store_project import CAPABILITIES, RELEASE, ROUTING_CASES, SLUG
 HOSTS = {"claude-code": (".mcp.json", "CLAUDE_PLUGIN_ROOT"), "codex": ("mcp.json", "PLUGIN_ROOT"),
          "antigravity": ("mcp_config.json", "PLUGIN_ROOT")}
 CHAINS = [case for case in ROUTING_CASES if case["expect"]["status"] == "selected"
-          and len(case["expect"]["capabilities"]) > 1
-          and len(set(case["expect"]["capabilities"])) == len(case["expect"]["capabilities"])]
+          and len(case["expect"]["capabilities"]) > 1]
 LONGEST = max(CHAINS, key=lambda case: len(case["expect"]["capabilities"]), default=None)
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "transformer-attention.html"
 
 
 class Host:
@@ -97,48 +99,64 @@ def decide(request, case):
     applies exactly when the case also expects the capability it names."""
     ids = case["expect"]["capabilities"]
     catalog = {item["id"]: item for item in request["catalog"] if "id" in item}
-    chosen = {selection["capability"]: selection["intent"] for selection in case["expect"].get("selections", [])}
     selections = []
-    for name in ids:
-        selection = {"capability": name, "intent": chosen.get(name, catalog[name]["intents"][0]["id"]),
+    for expected in case["expect"]["selections"]:
+        name = expected["capability"]
+        selection = {**expected,
                      "reason": "The case expects this capability."}
         if catalog[name].get("needs"):
             selection["needs"] = [{"requires": need["capability"], "applies": need["capability"] in ids,
                                    "reason": "The case expects it." if need["capability"] in ids else "The case does not."}
                                   for need in catalog[name]["needs"]]
         selections.append(selection)
+    assert [item["capability"] for item in selections] == ids
     return {**request["context"], "status": "selected", "selections": selections,
             "reason": "Fixture decision built from the eval case.", "questions": []}
 
 
+def step_ids(case):
+    return [item.get("step_id", item["capability"]) for item in case["expect"]["selections"]]
+
+
 def plan(host, case):
     request = host.coordinate(action="plan", task=case["task"], stack=case["stack_tokens"],
-                              focus=case["expect"]["capabilities"])
+                              focus=list(dict.fromkeys(case["expect"]["capabilities"])))
     assert request["mode"] == "classification-required"
     decision = decide(request, case)
     proposal = host.coordinate(action="plan", task=case["task"], stack=case["stack_tokens"], payload=decision)
-    assert (proposal["mode"], proposal["plan"]) == ("confirm", case["expect"]["capabilities"])
+    assert (proposal["mode"], proposal["plan"]) == ("confirm", step_ids(case))
     return host.coordinate(action="plan", task=case["task"], stack=case["stack_tokens"], payload=decision, confirm=True)
 
 
 def submit(host, step, checks=True):
-    payload = {"outputs": {name: json.dumps({"summary": f"Fixture result of {step['capability']}.", "artifacts": [],
-                                             "evidence_or_gaps": [], "next_approval_needed": False})
-                           for name in step["required_outputs"]}}
+    generated = host.project / "generated.html"
+    if step["capability"] == "html-explainer":
+        shutil.copyfile(EXAMPLE, generated)
+        outputs = {"explainer_html": {"html_path": str(generated)}}
+    elif step["capability"] == "explainer-verify":
+        target = generated
+        if "explainer_html" not in step["recorded_outputs"]:
+            target = host.project / "existing.html"
+            shutil.copyfile(EXAMPLE, target)
+        outputs = {"verification_ledger": {"html_path": str(target), "verdict": "PASS"}}
+    else:
+        outputs = {name: {"summary": f"Fixture result of {step['capability']}.", "artifacts": [],
+                          "evidence_or_gaps": [], "next_approval_needed": False} for name in step["required_outputs"]}
+    payload = {"outputs": outputs}
     if checks:
         payload["checks"] = [{"name": name, "status": "pass", "evidence": "Fixture evidence."} for name in step["checks"]]
     return host.coordinate(action="step", map_id=step["map_id"], capability=step["step_id"], payload=payload)
 
 
 def walk(host, case):
-    expected = case["expect"]["capabilities"]
+    expected = step_ids(case)
     step, recorded = plan(host, case), set()
     for index, name in enumerate(expected):
-        assert (step["mode"], step["capability"]) == ("step", name)
+        assert (step["mode"], step["step_id"]) == ("step", name)
         assert step["remaining_steps"] == expected[index + 1:]
         assert step["instructions"].strip() and step["required_outputs"]
         assert recorded <= set(step["recorded_outputs"]), "a later step is given what the earlier steps recorded"
-        recorded |= set(step["required_outputs"])
+        recorded.update(f"{name}.{key}" if "#" in name else key for key in step["required_outputs"])
         step = submit(host, step)
     assert step["mode"] == "completed"
 
@@ -175,8 +193,9 @@ def test_map_is_not_completed_while_a_check_has_no_result(start):
         step = submit(host, step, checks=False)
         if step["mode"] != "step":
             break
-    assert step["mode"] != "completed"
-    assert "check" in host.refused(action="complete", map_id=last["map_id"]).lower()
+    assert step["mode"] == "blocked"
+    assert step["step_id"] == last["step_id"] == "explainer-verify"
+    assert "pending step" in host.refused(action="complete", map_id=last["map_id"]).lower()
 
 
 def test_resume_returns_the_step_the_map_stopped_at(start):

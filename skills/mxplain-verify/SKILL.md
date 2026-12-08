@@ -61,6 +61,11 @@ Check each item using the highest-authority source available:
 - **General technical concept:** Check canonical primary specifications (RFCs,
   official docs, original papers) and run Python to double-check every worked
   arithmetic example and interactive widget output.
+- **Embedded Visualize Studio:** Inspect the embedded HTML and the simulation
+  code. Compare representative and boundary state transitions with an
+  independent trace, then run `../mxplain/scripts/check_visualize.py` against
+  the explainer. Browser success and matching model evidence are both required
+  for a passing audit.
 
 Classify every item:
 - `VERIFIED` — matches primary source, real code, or exact computation.
