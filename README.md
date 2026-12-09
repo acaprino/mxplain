@@ -55,7 +55,7 @@ The coordinator requires a final `explainer-verify` step for every generated pag
 
 ## What Is Inside
 
-`mxplain.mp` contains the pinned MXplain skill sources, the coordinator, the routing cases and the installable adapters. The store workflow publishes the adapters and both marketplace manifests from that archive. The GitHub release includes the project file, a ZIP of the extracted plugin and a SHA-256 checksum for each download. [Release workflow](.github/workflows/release.yml) · [Download MXplain 0.1.5](https://github.com/acaprino/mxplain/releases/tag/mxplain-v0.1.5)
+`mxplain.mp` contains the pinned MXplain skill sources, the coordinator, the routing cases and the installable adapters. The store workflow publishes the adapters and both marketplace manifests from that archive. The GitHub release includes the project file, a ZIP of the extracted plugin and a SHA-256 checksum for each download. [Release workflow](.github/workflows/release.yml) · [Download MXplain 0.1.6](https://github.com/acaprino/mxplain/releases/tag/mxplain-v0.1.6)
 
 | Capability | Discovery Entry | Purpose |
 | :--- | :--- | :--- |
