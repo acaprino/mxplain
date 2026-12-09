@@ -1,7 +1,7 @@
 {
   "name": "mxplain",
   "displayName": "MXplain",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "MXplain \u2014 unified multi-host coordinator plugin",
   "author": {
     "name": "Muro contributors"

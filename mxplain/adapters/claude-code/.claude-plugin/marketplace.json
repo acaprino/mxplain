@@ -11,7 +11,7 @@
       "name": "mxplain",
       "source": "./",
       "description": "MXplain \u2014 unified multi-host coordinator plugin",
-      "version": "0.1.5"
+      "version": "0.1.6"
     }
   ]
 }

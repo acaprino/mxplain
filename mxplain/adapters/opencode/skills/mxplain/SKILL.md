@@ -1,6 +1,6 @@
 ---
 name: mxplain
-description: Use when work spans multiple MXplain areas (explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim. A request that combines auditing an existing explainer with creating a separate explainer uses this single coordinator entry, including when creation is conditional) or fits no single mxplain-* skill. MXplain multi-area coordinator; for one area invoke that mxplain-* skill instead. Never invoke a skill it absorbs; its entries name them.
+description: Use when work spans multiple MXplain areas (explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim, including when the user only reports that an explainer page looks wrong; numbers that do not add up, a simulation showing NaN or impossible values, a statement its source never made, or code citations that do not match the code. A request that combines auditing an existing explainer with creating a separate explainer uses this single coordinator entry, including when creation is conditional) or fits no single mxplain-* skill. MXplain multi-area coordinator; for one area invoke that mxplain-* skill instead. Never invoke a skill it absorbs; its entries name them.
 ---
 
 # MXplain
