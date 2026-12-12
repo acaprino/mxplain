@@ -21,6 +21,8 @@ Turn any concept, paper, article, PDF, process, bug fix, or grounded codebase tr
 
 ## Behavior
 
+For a new page following a separate audit, keep each file and its evidence distinct. Submit this page's html_path to its own final verification, even when the previous page passed.
+
 1. Open `<package_root>/scripts/mxplain-skills/skills/mxplain/SKILL.source.md` and read the source references needed for the active intent:
    - When `mxplain.explain-concept` → `references/source-modes.md` (concept / process / architecture modes), `references/pedagogy-adhd.md`, `references/design-system.md`, `references/interactive-patterns.md`, and `assets/starter-template.html`.
    - When `mxplain.explain-document` → `references/source-modes.md` (paper / article / PDF / RFC / transcript mode, re-ordered for comprehension rather than raw TOC), plus pedagogy, design, interactive references, and starter template.

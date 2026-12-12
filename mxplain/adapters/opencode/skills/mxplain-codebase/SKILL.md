@@ -1,6 +1,6 @@
 ---
 name: mxplain-codebase
-description: "Use when explaining a bug fix, PR/diff, repository overview, module, or execution flow in real source code as a verified interactive HTML explainer grounded in exact file:line citations, verbatim micro-snippets, Architecture Delta diagrams, and execution steppers. Not for non-code concepts or standalone verification of an existing HTML file. It replaces the absorbed mxplain-codebase: use this skill instead of them, also when the user names one of them."
+description: "Use when turning a bug fix, PR, diff, repository, module or execution flow into a verified interactive HTML explanation with precise source citations and a trace. Exclude code fixes and standalone page audits. If a required renderer such as Visualize is known unavailable and the user has not authorized a substitute, ask before invoking. An approved native alternative can proceed. It replaces the absorbed mxplain-codebase: use this skill instead of them, also when the user names one of them."
 ---
 
 # MXplain

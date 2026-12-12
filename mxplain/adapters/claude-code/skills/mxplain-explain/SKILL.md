@@ -1,6 +1,6 @@
 ---
 name: mxplain-explain
-description: Use when explaining a concept, research paper, article, PDF, or technical process as a verified, offline single-file interactive HTML page with Feynman depth, ADHD-friendly rhythm, operable SVG/Canvas visuals, X-vs-Y tables, and natural prose. Not for short chat-only answers, standalone prose humanization, or standalone verification of an existing explainer. For a combined request to audit an existing explainer and create a separate one, invoke only the mxplain coordinator.
+description: Use when turning a concept, paper, article, PDF or technical process into a verified, interactive offline HTML page with operable visuals. Exclude short chat replies, standalone prose editing and audits of existing pages. Use the mxplain coordinator for an existing audit plus a separate new page. If a required renderer such as Visualize is known unavailable and the user has not authorized a substitute, ask before invoking. An approved native alternative can proceed.
 user-invocable: false
 allowed-tools: Bash(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) Bash(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) PowerShell(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) PowerShell(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) Read(${CLAUDE_PLUGIN_ROOT}/**) Read(/${CLAUDE_PLUGIN_ROOT}/**)
 ---

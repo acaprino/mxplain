@@ -5,3 +5,7 @@ Install this complete adapter directory as the host's native plugin/package, inc
 This package absorbs these skills or plugins: `mxplain-codebase`, `mxplain-verify`. If any is installed on this host, switch it off: hosts pick a skill by its description, and an installed original competes with this coordinator for the same requests. Install the hermes-mcp companion for the coordinator tool, or use the skill launcher.
 
 `policy.md`, the Muro system section, registers automatically through `register_system_prompt_section`, preserving the host's core prompt. Requires a Hermes version exposing that API; an older host reports an explicit warning instead of claiming activation. After updating a policy, start a new session: a resumed session may retain its persisted system prompt. Not run in a live Hermes conversation. Install or load the complete adapter as a native plugin/package; copying only its skills does not load the policy. The factory never edits host configuration or changes permissions.
+
+## Install
+
+Run `muro install "<path of this folder>" --harness hermes --home "<Hermes home>"`. Muro prepares a local Git source and enables the plugin through Hermes.

@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "name": "mxplain-explain",
+      "description": "Use when turning a concept, paper, article, PDF or technical process into a verified, interactive offline HTML page with operable visuals. Exclude short chat replies, standalone prose editing and audits of existing pages. Use the mxplain coordinator for an existing audit plus a separate new page. If a required renderer such as Visualize is known unavailable and the user has not authorized a substitute, ask before invoking. An approved native alternative can proceed.",
+      "capabilities": [
+        "html-explainer",
+        "explainer-verify"
+      ]
+    },
+    {
+      "name": "mxplain-codebase",
+      "description": "Use when turning a bug fix, PR, diff, repository, module or execution flow into a verified interactive HTML explanation with precise source citations and a trace. Exclude code fixes and standalone page audits. If a required renderer such as Visualize is known unavailable and the user has not authorized a substitute, ask before invoking. An approved native alternative can proceed.",
+      "capabilities": [
+        "codebase-explainer",
+        "html-explainer",
+        "explainer-verify"
+      ],
+      "absorbs": [
+        "mxplain-codebase"
+      ]
+    },
+    {
+      "name": "mxplain-verify",
+      "description": "Use when auditing an existing HTML explainer or draft against primary sources, code and calculations. Check unsupported claims, citation mismatches, wrong examples, NaN and impossible simulation states. Exclude problems in dashboards or ordinary web pages. Use the mxplain coordinator for an audit plus a separate new page.",
+      "capabilities": [
+        "explainer-verify"
+      ],
+      "absorbs": [
+        "mxplain-verify"
+      ]
+    }
+  ]
+}

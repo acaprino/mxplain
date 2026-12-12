@@ -110,17 +110,26 @@ def _exercise_page(page: Page, expected_players: int) -> None:
              "Reduced motion exposed a player launcher on initial load.")
 
 
-def _check_viewport(browser: Browser, url: str, width: int, height: int, expected_players: int) -> None:
+def _check_viewport(browser: Browser, html: bytes, width: int, height: int, expected_players: int) -> None:
+    # Serve this one document from memory, including the reduced-motion reload.
+    # No local file access, server, or external subresources are needed.
+    url = "https://mxplain.invalid/explainer.html"
     context = browser.new_context(offline=True, viewport={"width": width, "height": height})
     issues: list[str] = []
 
     def block_network(route: Route) -> None:
+        request = route.request
+        if (request.url == url and request.method == "GET" and request.is_navigation_request()
+                and request.frame == page.main_frame):
+            route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html,
+                          headers={"Content-Security-Policy": "worker-src 'none'"})
+            return
         issues.append(f"Network request: {route.request.url}")
         route.abort()
 
     try:
-        context.route(re.compile(r"^https?://", re.IGNORECASE), block_network)
         page = context.new_page()
+        context.route(re.compile(r"^https?://", re.IGNORECASE), block_network)
         page.on("pageerror", lambda error: issues.append(str(error)))
         page.on("console", lambda message: issues.append(message.text) if message.type == "error" else None)
         page.goto(url, wait_until="load", timeout=TIMEOUT)
@@ -152,8 +161,9 @@ def check_file(path: Path, chrome: str | None = None) -> dict[str, object]:
                 args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
             )
             try:
+                html = path.read_bytes()
                 for width, height in VIEWPORTS:
-                    _check_viewport(browser, path.resolve().as_uri(), width, height, count)
+                    _check_viewport(browser, html, width, height, count)
             finally:
                 browser.close()
     except BrowserError as exc:

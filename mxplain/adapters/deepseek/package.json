@@ -1,0 +1,26 @@
+{
+  "name": "mxplain",
+  "version": "0.1.9",
+  "type": "module",
+  "main": "./deepseek.mjs",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "muro": {
+    "command": "mxplain",
+    "servers": [
+      {
+        "name": "mxplain-coordinator",
+        "command": "python",
+        "args": [
+          "<package_root>/muro.py",
+          "coordinator-server"
+        ],
+        "env": {}
+      }
+    ],
+    "commands": []
+  }
+}

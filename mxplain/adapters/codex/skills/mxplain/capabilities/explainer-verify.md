@@ -20,6 +20,8 @@ Audit every factual claim, formula, interactive JS simulation, analogy, and code
 
 ## Behavior
 
+Use the current HTML file and its exact path. Submit the ledger and checks together. When blocked, correct the evidence and retry the same step. A prior page's digest cannot attest to this one.
+
 1. Open `<package_root>/scripts/mxplain-skills/skills/mxplain-verify/SKILL.source.md` and `<package_root>/scripts/mxplain-skills/skills/mxplain-verify/references/verification-rubric.md`.
 2. Read the HTML at the path named in the current request. For the explainer created by the current workflow, use `recorded_outputs.explainer_html`. Read its prose, tables, SVG labels, and inline `<script>` logic, including the HTML and JavaScript inside any embedded simulation. Extract every checkable item into 4 buckets: Factual/Historical Claims, Numbers/Formulas/Worked Examples, Interactive JS Logic, and Codebase References.
 3. Verify against ground truth — never from memory:

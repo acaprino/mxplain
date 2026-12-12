@@ -1,6 +1,6 @@
 ---
 name: mxplain-verify
-description: "Use when running a claim-by-claim anti-hallucination audit on an existing HTML explainer or draft against primary sources, real source code, or direct computation, repairing or cutting unsupported claims and stamping the verification ledger; also when the user only reports that an existing explainer page seems wrong or cannot be trusted: its numbers or worked examples do not add up, its simulation or widget shows NaN or impossible values, it states something the paper or source never said, or its file and line citations do not match the code. Not for authoring a brand-new explainer from scratch, or for wrong numbers and broken widgets in pages that are not explainers. For a combined request to audit an existing explainer and create a separate one, invoke only the mxplain coordinator. It replaces the absorbed mxplain-verify: use this skill instead of them, also when the user names one of them."
+description: "Use when auditing an existing HTML explainer or draft against primary sources, code and calculations. Check unsupported claims, citation mismatches, wrong examples, NaN and impossible simulation states. Exclude problems in dashboards or ordinary web pages. Use the mxplain coordinator for an audit plus a separate new page. It replaces the absorbed mxplain-verify: use this skill instead of them, also when the user names one of them."
 ---
 
 # MXplain

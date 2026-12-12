@@ -3,8 +3,8 @@
     "slug": "mxplain",
     "name": "MXplain",
     "command": "mxplain",
-    "version": "0.1.6",
-    "description": "Use when explaining any concept, bug fix, code change, codebase mechanism, research paper, article, PDF, or technical process as a verified, self-contained technical-minimalist interactive HTML page, or auditing an existing HTML explainer claim by claim, including when the user only reports that an explainer page looks wrong: numbers that do not add up, a simulation showing NaN or impossible values, a statement its source never made, or code citations that do not match the code. A request that combines auditing an existing explainer with creating a separate explainer uses this single coordinator entry, including when creation is conditional.",
+    "version": "0.1.9",
+    "description": "Use when turning concepts, bug fixes, code, papers, PDFs or processes into verified offline interactive HTML explainers, or auditing their claims, citations, values or NaN. Includes conditional creation after an audit. Audit each new page. Exclude chat answers, decks and prose edits. If a required renderer like Visualize is unavailable, ask before invoking unless the user approved a substitute.",
     "replaces": [
       "mxplain-codebase",
       "mxplain-verify"
@@ -19,8 +19,7 @@
       "id": "mxplain-skills",
       "repo_url": "https://github.com/acaprino/mxplain",
       "commit": "d0055c7ed6bab9fd22c14fc3382ab3d11d3573bc",
-      "pin": "release",
-      "release": "v0.0.1",
+      "pin": "static",
       "license": "MIT",
       "copyright": "Copyright (c) 2026 Alfio Caprino",
       "selected_paths": [

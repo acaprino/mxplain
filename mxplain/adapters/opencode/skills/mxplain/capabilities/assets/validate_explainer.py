@@ -95,8 +95,12 @@ EXTERNAL_MEDIA_TAGS = frozenset({"img", "source", "audio", "video", "embed"})
 
 
 class ExplainerHTMLParser(HTMLParser):
-    # HTML treats iframe fallback markup as raw text, even inside a template.
-    CDATA_CONTENT_ELEMENTS = (*HTMLParser.CDATA_CONTENT_ELEMENTS, "iframe")
+    # Older Python patch releases parse apparent tags inside these text elements.
+    # Keep native character-reference handling where HTMLParser supports RCDATA.
+    CDATA_CONTENT_ELEMENTS = tuple(dict.fromkeys((
+        *HTMLParser.CDATA_CONTENT_ELEMENTS, "iframe", "xmp", "noembed", "noframes",
+        *(() if hasattr(HTMLParser, "RCDATA_CONTENT_ELEMENTS") else ("textarea", "title")),
+    )))
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)

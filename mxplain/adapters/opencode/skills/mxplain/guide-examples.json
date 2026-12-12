@@ -109,6 +109,33 @@
       "selections": [],
       "reason": "Standalone prose humanization belongs to the separate text-humanizer plugin; MXplain uses its native prose-humanize.md only inside HTML explainers.",
       "questions": []
+    },
+    {
+      "title": "Dal PDF a una pagina verificata",
+      "task": "Crea una pagina HTML interattiva offline che spieghi il PDF allegato e verifica ogni valore contro il PDF.",
+      "stack_tokens": [],
+      "status": "selected",
+      "selections": [
+        {
+          "capability": "html-explainer",
+          "intent": "mxplain.explain-document",
+          "needs": [
+            {
+              "requires": "codebase-explainer",
+              "applies": false,
+              "reason": "This request supplies the required context."
+            }
+          ],
+          "reason": "I dati mostrati e la pagina consegnata richiedono un controllo sul documento originale."
+        },
+        {
+          "capability": "explainer-verify",
+          "intent": "mxplain.verify-explainer",
+          "reason": "I dati mostrati e la pagina consegnata richiedono un controllo sul documento originale."
+        }
+      ],
+      "reason": "I dati mostrati e la pagina consegnata richiedono un controllo sul documento originale.",
+      "questions": []
     }
   ]
 }
