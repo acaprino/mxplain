@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MURO_REVISION = "93749f03924b33f0bbd8bbeafdc24909cbae4066"
+MURO_REVISION = "aa2a761bdd06f735be2053756c2431c7193ca713"
 DEFAULT_OPERATION = "Rebuild MXplain with audit and player tools"
 PLAYER_TOOLS = ("validate_explainer.py", "embed_visualize.py", "check_visualize.py", "visualize_venturi.mjs")
 

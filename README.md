@@ -105,3 +105,11 @@ MURO_ROOT="$MURO_ROOT" MURO_PROJECT="$MURO_PROJECT" python -m pytest -q tests
 For the full Venturi model test, set `MXPLAIN_VISUALIZE_HOME` to the pinned Visualize checkout with `esbuild@0.28.2` and `three@0.187.0` resolvable from it. Run `node --test tests/visualize_venturi.test.mjs` with Node.js 24 to check all 810 pump and nozzle settings.
 
 For a finished page with an embedded player, install Python Playwright and Chrome or Chromium, then run `python skills/mxplain/scripts/check_visualize.py explainer.html`. The check exercises keyboard controls, offline playback and reduced motion at desktop and mobile widths. Set `CHROME_PATH` to select a browser executable.
+
+## Store lab
+
+For each new version, the [release workflow](.github/workflows/release.yml) checks
+the project, rebuilds from packaged inputs, replays the carried plugin and runs the
+store tests before publication. The [local procedure](AGENTS.md) explains how to
+inspect missing intents and ambiguous alternatives. Replay uses declared answers.
+Evaluate model routing and activation separately.

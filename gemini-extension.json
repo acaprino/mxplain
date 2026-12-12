@@ -1,5 +1,5 @@
 {
   "name": "mxplain",
-  "version": "0.1.6",
+  "version": "0.1.9",
   "description": "Portable multi-platform explainer and prose-humanizer plugin. Turns any concept, bug fix, paper, codebase, or process into a verified, technical-minimalist interactive HTML page, and humanizes existing prose or files in any language without inventing content."
 }

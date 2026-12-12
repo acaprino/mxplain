@@ -40,7 +40,13 @@ class EmbedVisualizeTests(unittest.TestCase):
             self.assertGreaterEqual(stats["svgs"] + stats["canvases"], 1)
 
     def test_rejects_slots_that_are_displayed_as_literal_text(self):
-        for content in (f"<textarea>{MARKER}</textarea>", f'<script type="application/json">{MARKER}</script>'):
+        for content in (
+            f"<textarea>{MARKER}</textarea>",
+            f'<TEXTAREA rows="3">{MARKER}</TEXTAREA>',
+            f"<title>{MARKER}</title>",
+            f"<xmp>{MARKER}</xmp>",
+            f'<script type="application/json">{MARKER}</script>',
+        ):
             with self.subTest(content=content), tempfile.TemporaryDirectory() as working:
                 result, output = self.embed(content, Path(working))
                 self.assertEqual(result.returncode, 1, result.stderr)

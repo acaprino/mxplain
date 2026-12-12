@@ -96,8 +96,8 @@
              remaining = self._plan(
                  candidate["task"],
                  set(candidate["stack_tokens"]),
-@@ -989,6 +1026,40 @@
-                 return res
+@@ -985,6 +1022,40 @@
+             self._write_state(candidate)
              return self._step(remaining, candidate)
  
 +    def _audit_result(
@@ -137,7 +137,7 @@
      def native_inputs(self, capability: str) -> dict[str, Any]:
          """Return the saved inputs declared by the host's chosen capability, without starting work."""
          if not isinstance(capability, str) or capability not in self.capabilities:
-@@ -1004,6 +1075,8 @@
+@@ -1000,6 +1071,8 @@
              raise ValueError("Outputs must be a JSON object")
          if not isinstance(capability, str) or capability not in self.capabilities:
              raise ValueError(f"Unknown capability for direct output handoff: {capability}")
@@ -146,7 +146,7 @@
          outputs = self._output_texts(self.capabilities[capability], outputs)
          with self._transaction():
              if self._has_active_map():
-@@ -1059,6 +1132,10 @@
+@@ -1089,6 +1162,10 @@
          with self._transaction():
              candidate = copy.deepcopy(self._state())
              self._bound(candidate, map_id)

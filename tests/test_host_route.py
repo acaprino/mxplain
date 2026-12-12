@@ -18,6 +18,7 @@ import sys
 import pytest
 
 from store_project import CAPABILITIES, RELEASE, ROUTING_CASES, SLUG
+from muro.evals import _expected_route
 
 # host: the MCP file of its adapter, and the variable the host sets to the adapter's folder.
 HOSTS = {"claude-code": (".mcp.json", "CLAUDE_PLUGIN_ROOT"), "codex": ("mcp.json", "PLUGIN_ROOT"),
@@ -95,23 +96,8 @@ def start(tmp_path):
 
 
 def decide(request, case):
-    """The decision an AI would return for the case, built from its expected answer. A conditional prerequisite
-    applies exactly when the case also expects the capability it names."""
-    ids = case["expect"]["capabilities"]
-    catalog = {item["id"]: item for item in request["catalog"] if "id" in item}
-    selections = []
-    for expected in case["expect"]["selections"]:
-        name = expected["capability"]
-        selection = {**expected,
-                     "reason": "The case expects this capability."}
-        if catalog[name].get("needs"):
-            selection["needs"] = [{"requires": need["capability"], "applies": need["capability"] in ids,
-                                   "reason": "The case expects it." if need["capability"] in ids else "The case does not."}
-                                  for need in catalog[name]["needs"]]
-        selections.append(selection)
-    assert [item["capability"] for item in selections] == ids
-    return {**request["context"], "status": "selected", "selections": selections,
-            "reason": "Fixture decision built from the eval case.", "questions": []}
+    """Replay only the authored intent, occurrence and prerequisite decisions."""
+    return _expected_route(case, request["context"], CAPABILITIES)
 
 
 def step_ids(case):
