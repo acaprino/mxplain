@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MUKADE_REVISION = "8d41a818f6b45d9e32c258c28573ea10d44c0b27"
+MUKADE_REVISION = "ba6a5edc7a60eca1419a2e67d7a8a3ebcfcc5880"
 DEFAULT_OPERATION = "Rebuild MXplain with audit and player tools"
 PLAYER_TOOLS = ("validate_explainer.py", "embed_visualize.py", "check_visualize.py", "visualize_venturi.mjs")
 
@@ -59,6 +59,31 @@ def stage_mxplain(work: Path, factory: Path) -> None:
         shutil.copyfile(ROOT / "skills" / "mxplain" / "scripts" / name, assets / name)
 
 
+def save_candidate(candidate: Path, output: Path, extension_before: bytes | None) -> None:
+    """Keep the store's Gemini version aligned. A trial output only writes its archive."""
+    if extension_before is None:
+        os.replace(candidate, output)
+        return
+    extension = ROOT / "gemini-extension.json"
+    manifest = json.loads(extension_before)
+    if manifest.get("name") != "mxplain":
+        raise ValueError("Unexpected Gemini extension identity")
+    with ZipFile(candidate) as package:
+        manifest["version"] = json.loads(package.read("project.json"))["version"]
+    updated = candidate.parent / "gemini-extension.json"
+    updated.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    backup = candidate.parent / "previous-extension.json"
+    if extension.read_bytes() != extension_before:
+        raise RuntimeError("The Gemini extension changed while the package was being built.")
+    shutil.copy2(extension, backup)
+    os.replace(updated, extension)
+    try:
+        os.replace(candidate, output)
+    except OSError:
+        os.replace(backup, extension)
+        raise
+
+
 def build(
     base: Path, output: Path, mukade_repository: Path, draft: Path | None, step: str,
     operation: str = DEFAULT_OPERATION, summary: Path | None = None,
@@ -66,6 +91,7 @@ def build(
     original_digest = sha256(base)
     if output != base and output.exists():
         raise FileExistsError(f"Output already exists: {output}")
+    extension_before = (ROOT / "gemini-extension.json").read_bytes() if output == ROOT / "mxplain.mp" else None
     with tempfile.TemporaryDirectory(prefix="mxplain-build-", dir=output.parent) as folder:
         temporary = Path(folder)
         factory = stage_factory(mukade_repository, temporary)
@@ -89,7 +115,7 @@ def build(
         muro("verify", str(candidate), "--cache", str(temporary / "verify-cache"))
         if sha256(base) != original_digest or (output != base and output.exists()):
             raise RuntimeError("The input or output changed while the package was being built.")
-        os.replace(candidate, output)
+        save_candidate(candidate, output, extension_before)
 
 
 def main(argv: list[str] | None = None) -> int:

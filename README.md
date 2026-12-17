@@ -84,7 +84,9 @@ Open `mxplain.mp` in Mukade. Rebuild the archive with the pinned Mukade factory 
 python tools/build_mxplain.py --mukade-repo /path/to/mukade --step patch
 ```
 
-Use `--draft <unpacked-project>` to include edits to the archive's capabilities or routing cases. To publish, push the verified `mxplain.mp` to `main`. GitHub Actions runs the store tests, refreshes the generated files, tags the release and uploads the assets.
+Use `--draft <unpacked-project>` to include edits to the archive's capabilities or routing cases. For a trial build, pass `--output` with a fresh path. This leaves the store files unchanged.
+
+The default build updates both `mxplain.mp` and the version in `gemini-extension.json`. To publish, verify the build and push both files together to `main`. GitHub Actions runs the store tests, refreshes the generated files, tags the release and uploads the assets.
 
 ## Verification & Tests
 
