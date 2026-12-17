@@ -78,10 +78,10 @@ The coordinator requires a final `explainer-verify` step for every generated pag
 
 ## Changing & Releasing MXplain
 
-Inspect `mxplain.mp` in Muro. Rebuild the archive with the pinned Muro source whenever the capabilities, validator, workflow checks, or Visualize helpers change. The builder includes the audit checks in each adapter.
+Open `mxplain.mp` in Mukade. Rebuild the archive with the pinned Mukade factory whenever the capabilities, validator, workflow checks, or Visualize helpers change. The builder includes the audit checks in each adapter.
 
 ```sh
-python tools/build_mxplain.py --muro-repo <muro-checkout> --step patch
+python tools/build_mxplain.py --mukade-repo /path/to/mukade --step patch
 ```
 
 Use `--draft <unpacked-project>` to include edits to the archive's capabilities or routing cases. To publish, push the verified `mxplain.mp` to `main`. GitHub Actions runs the store tests, refreshes the generated files, tags the release and uploads the assets.
@@ -95,7 +95,7 @@ python -m pytest -q tests
 python skills/mxplain/scripts/validate_explainer.py examples/transformer-attention.html
 ```
 
-To include the packaged catalog and cross-host routing tests, set `MURO_ROOT` to a Muro checkout and `MURO_PROJECT` to the unpacked project. For example, in a POSIX shell run
+To include the packaged catalog and cross-host routing tests, set `MURO_ROOT` to the absolute path of `factory/` in that Mukade checkout and `MURO_PROJECT` to the unpacked project. For example, in a POSIX shell run
 
 ```sh
 PYTHONPATH="$MURO_ROOT" python -m muro project unpack mxplain.mp --out "$MURO_PROJECT"

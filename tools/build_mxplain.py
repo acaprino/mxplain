@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MURO_REVISION = "aa2a761bdd06f735be2053756c2431c7193ca713"
+MUKADE_REVISION = "8d41a818f6b45d9e32c258c28573ea10d44c0b27"
 DEFAULT_OPERATION = "Rebuild MXplain with audit and player tools"
 PLAYER_TOOLS = ("validate_explainer.py", "embed_visualize.py", "check_visualize.py", "visualize_venturi.mjs")
 
@@ -28,11 +28,11 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def stage_factory(muro_repository: Path, temporary: Path) -> Path:
+def stage_factory(mukade_repository: Path, temporary: Path) -> Path:
     pin_archive = temporary / "factory.zip"
     subprocess.run(
-        ["git", "-C", str(muro_repository), "archive", "--format=zip", f"--output={pin_archive}",
-         MURO_REVISION, "muro", "prompts", "LICENSE"],
+        ["git", "-C", str(mukade_repository), "archive", "--format=zip", f"--output={pin_archive}",
+         f"{MUKADE_REVISION}:factory", "muro", "prompts", "LICENSE"],
         check=True,
     )
     factory = temporary / "factory"
@@ -60,7 +60,7 @@ def stage_mxplain(work: Path, factory: Path) -> None:
 
 
 def build(
-    base: Path, output: Path, muro_repository: Path, draft: Path | None, step: str,
+    base: Path, output: Path, mukade_repository: Path, draft: Path | None, step: str,
     operation: str = DEFAULT_OPERATION, summary: Path | None = None,
 ) -> None:
     original_digest = sha256(base)
@@ -68,7 +68,7 @@ def build(
         raise FileExistsError(f"Output already exists: {output}")
     with tempfile.TemporaryDirectory(prefix="mxplain-build-", dir=output.parent) as folder:
         temporary = Path(folder)
-        factory = stage_factory(muro_repository, temporary)
+        factory = stage_factory(mukade_repository, temporary)
         env = dict(os.environ, TEMP=folder, TMP=folder)
 
         def muro(*args: str) -> None:
@@ -94,7 +94,8 @@ def build(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--muro-repo", type=Path, required=True)
+    parser.add_argument("--mukade-repo", "--muro-repo", type=Path, required=True,
+                        help="Mukade checkout containing the pinned factory commit")
     parser.add_argument("--base", type=Path, default=ROOT / "mxplain.mp")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--draft", type=Path, help="Unpacked MXplain project containing optional capability edits")
@@ -106,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         base = args.base.resolve(strict=True)
         output = args.output.resolve() if args.output else base
         summary = args.summary.resolve(strict=True) if args.summary else None
-        build(base, output, args.muro_repo.resolve(strict=True), args.draft, args.step, args.operation, summary)
+        build(base, output, args.mukade_repo.resolve(strict=True), args.draft, args.step, args.operation, summary)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"MXplain build: {exc}\n")
     return 0

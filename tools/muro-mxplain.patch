@@ -135,7 +135,7 @@
 +        return None
 +
      def native_inputs(self, capability: str) -> dict[str, Any]:
-         """Return the saved inputs declared by the host's chosen capability, without starting work."""
+         """Return the saved outputs the host's chosen capability receives (`_inputs_for`), without starting work."""
          if not isinstance(capability, str) or capability not in self.capabilities:
 @@ -1000,6 +1071,8 @@
              raise ValueError("Outputs must be a JSON object")

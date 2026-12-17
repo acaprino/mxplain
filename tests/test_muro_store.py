@@ -48,7 +48,9 @@ class MuroStoreTests(unittest.TestCase):
 
         # Store release workflow
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        self.assertIn("acaprino/muro/.github/workflows/project-store.yml@", workflow)
+        from tools.build_mxplain import MUKADE_REVISION
+        self.assertIn(f"acaprino/mukade/.github/workflows/project-store.yml@{MUKADE_REVISION}\n", workflow)
+        self.assertIn(f"muro_ref: {MUKADE_REVISION}\n", workflow)
 
     def test_unpacked_muro_project_metadata_and_catalog(self):
         project_env = os.environ.get("MURO_PROJECT")
