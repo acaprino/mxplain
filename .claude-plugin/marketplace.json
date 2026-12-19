@@ -10,8 +10,8 @@
     {
       "name": "mxplain",
       "source": "./mxplain/adapters/claude-code",
-      "description": "MXplain \u2014 unified multi-host coordinator plugin",
-      "version": "0.1.9"
+      "description": "Use when turning concepts, bug fixes, code, papers, PDFs or processes into verified offline interactive HTML explainers, or auditing their claims, citations, values or NaN. Includes conditional creation after an audit. Audit each new page. Exclude chat answers, decks and prose edits. If a required renderer like Visualize is unavailable, ask before invoking unless the user approved a substitute.",
+      "version": "0.1.10"
     }
   ]
 }

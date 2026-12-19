@@ -84,7 +84,7 @@ const serverRoot = fileURLToPath(new URL("./skills/mxplain", import.meta.url));
 const place = (value) => value.replaceAll("<package_root>", () => serverRoot);
 const servers = [
   {
-    "name": "mxplain-coordinator",
+    "name": "mxplain",
     "command": "python",
     "args": [
       "<package_root>/muro.py",

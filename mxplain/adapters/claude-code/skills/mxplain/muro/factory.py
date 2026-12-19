@@ -23,7 +23,8 @@ package needs no fabricated capability or discovery skill.
 
 _HARMONIZE_PROTOCOL = """Use the supplied catalog as evidence, not as a semantic decision.
 Return one ROUTER.md table, any changed capability files, guide-examples.json, entries.json,
-eval-cases.json, delivery.json and, when maintained, trigger-eval-cases.json.
+delivery.json and the applicable suites from the test designer. Report any missing
+evidence or untested condition. Never infer a live pass from authored cases.
 Author brief illustrative activation paths using explicit selections and reasons;
 review current examples against the resulting catalog. Use LLM judgment to
 resolve functional overlaps; preserve useful variants; never suggest runtime MoE.
@@ -81,6 +82,9 @@ def _catalog_context(project_root: Path, custom_files: dict[str, bytes] | None =
     cases = project_root / "eval-cases.json"
     if cases.is_file():
         parts.append(f"\n### Current eval cases (eval-cases.json)\n\n{cases.read_text(encoding='utf-8')}")
+    contexts = project_root / "context-eval-cases.json"
+    if contexts.is_file():
+        parts.append("\n### Current context cases (context-eval-cases.json)\n\n" + contexts.read_text(encoding="utf-8"))
     trigger_cases = project_root / "trigger-eval-cases.json"
     if trigger_cases.is_file():
         parts.append(f"\n### Current trigger eval cases (trigger-eval-cases.json)\n\n{trigger_cases.read_text(encoding='utf-8')}")
@@ -254,15 +258,50 @@ def copy_source_helpers(src: dict[str, Any], project_root: Path, dist: Path,
                     r"(?:import|require)\s*\(\s*['\"](\.[^'\"]+)['\"]",
                     r"new URL\s*\(\s*['\"](\.[^'\"]+)['\"]\s*,\s*import\.meta\.url"]
         for pattern in patterns:
-            for dependency in re.findall(pattern, source):
+            for match in re.finditer(pattern, source):
+                dependency = match[1]
                 # `new URL('./', import.meta.url)` is a module base directory,
                 # not a missing file dependency.
                 if dependency.endswith("/"):
                     continue
                 resolved = posixpath.normpath(posixpath.join(posixpath.dirname(relative), dependency))
+                # CommonJS tries a .js file for require('./runtime'). ES imports and URLs need the exact path.
+                if match[0].startswith("require") and not posixpath.splitext(resolved)[1] and resolved not in packaged:
+                    resolved += ".js"
                 if resolved.startswith("../") or resolved not in packaged:
                     raise ValueError(f"Missing helper dependency {dependency} ({resolved}) required by {name}")
     return [relative_name(name) for name in evidence]
+
+
+def _designer(project_root: Path) -> str:
+    template = prompts_dir(project_root) / "test-designer.md"
+    if not template.is_file():
+        template = FACTORY_ROOT / "prompts" / "test-designer.md"
+    prompt = template.read_text(encoding="utf-8")
+    if not prompt.strip():
+        raise ValueError("Test designer prompt is empty")
+    return prompt
+
+
+def test_design_prompt(project_root: Path, output_dir: Path, cases: Path | None = None) -> Path:
+    """Stage an authoring task. The host can inspect pinned inputs locally without copying them into chat."""
+    from .context_eval import inspect_suites
+
+    prompt = _designer(project_root)
+    prompt += f"\n\n## Package to inspect\n\nStart with {project_root.resolve()}/sources.json and the pinned inputs.\n"
+    prompt += ("After predicting the baseline, read inventory.json here and inspect the package's delivery.json, "
+               "entries.json, ROUTER.md, capabilities/ and existing suites in place. Work one source at a time.\n")
+    if cases:
+        prompt += f"Use the external context suite at {cases.resolve()}.\n"
+    try:
+        inventory = inspect_suites(project_root, cases=cases)
+    except (ValueError, OSError) as exc:
+        inventory = {"repair_before_scoring": str(exc)}
+    _fresh_workbench(output_dir, {"PROMPT.md", "inventory.json"})
+    (output_dir / "inventory.json").write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n",
+                                               encoding="utf-8")
+    (output_dir / "PROMPT.md").write_text(prompt, encoding="utf-8")
+    return output_dir
 
 
 def harmonize_prompt(project_root: Path, output_dir: Path) -> Path:
@@ -276,9 +315,20 @@ def harmonize_prompt(project_root: Path, output_dir: Path) -> Path:
     prompt += _delivery_rules(project_root)
     custom_files = collect_custom(project_root)
     prompt += _catalog_context(project_root, custom_files)
+    prompt += "\n\n" + _designer(project_root)
     prompt += f"\n\n{_HARMONIZE_PROTOCOL}\n"
     _fresh_workbench(output_dir, {"PROMPT.md", "custom-instructions"})
     snapshot_custom(custom_files, output_dir)
+    (output_dir / "PROMPT.md").write_text(prompt, encoding="utf-8")
+    return output_dir
+
+
+def adversarial_prompt(project_root: Path, output_dir: Path) -> Path:
+    """Withhold candidate rationales and existing gold until the reviewer has predicted the baseline."""
+    prompt = (FACTORY_ROOT / "prompts/adversarial-review.md").read_text(encoding="utf-8")
+    prompt += f"\n\n## Evidence root\n\n{project_root.resolve()}\n\n"
+    prompt += (project_root / "sources.json").read_text(encoding="utf-8")
+    _fresh_workbench(output_dir, {"PROMPT.md"})
     (output_dir / "PROMPT.md").write_text(prompt, encoding="utf-8")
     return output_dir
 

@@ -92,6 +92,12 @@ keyword checker, scoring script or fixed checklist to perform it for you.
   that proves nothing or has `not-applicable` refused. A conditional check with no declared case is a
   finding; so is a condition on a check whose subject every such task produces,
   and so are two checks on one premise of which only one declares it.
+- **Equivalence under use.** Independently derive cases from pinned sources.
+  Challenge each added condition with a near miss. Check first turn, follow-up,
+  opt-out and exceptions, adjacent intents, handoff, activation and abstention.
+  Review the test designer's matrix and any surviving mutations. Name the first
+  divergent turn. Separate offline coverage from blind and live observations.
+  A matching hash proves text stability only. Missing trials are gaps.
 - **Session text against capabilities.** A section of the always-on text that
   governs a kind of work a capability also does inside it (an interface built in
   code, an explanation given in a reply) has its marked boundary line naming the

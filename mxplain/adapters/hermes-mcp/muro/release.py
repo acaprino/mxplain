@@ -9,8 +9,8 @@ from .adapters import copy_as_lf, write_adapters
 from .commands import declared as declared_commands
 from .core import (catalog_source_ids, installed_name_errors, parse_router, read_json_object,
                    validate_capabilities_and_router, validate_plugin_identity)
-from .delivery import (DELIVERY_FILE, PACKAGE_SERVER_FILE, allows_empty_catalog, discovery_errors, load_delivery,
-                       package_server, package_server_gate_errors, packaged_path_errors, server_sections,
+from .delivery import (DELIVERY_FILE, allows_empty_catalog, discovery_errors, load_delivery,
+                       package_server_gate_errors, packaged_path_errors,
                        unregistered_active_hooks, validate_delivery)
 from .entries import ENTRIES_FILE, load_entries
 from .factory import (PROMPT_FILES, _helper_name, copy_source_helpers, prompts_dir, runtime_source,
@@ -23,7 +23,8 @@ from .custom_instructions import copy_runtime, provenance_ids
 def build_release(manifest_path: Path, project_root: Path, out_root: Path,
                   capabilities: list | None = None, router_rows: list | None = None,
                   host_roots: list[Path] | None = None,
-                  packaged_inputs: dict[str, Path] | None = None) -> Path:
+                  packaged_inputs: dict[str, Path] | None = None, *,
+                  previous_project: Path | None = None) -> Path:
     """Validate actual inputs and atomically deliver a new package.
 
     When `packaged_inputs` maps a source id to its unpacked `inputs/<id>/` copy from an existing
@@ -71,6 +72,9 @@ def build_release(manifest_path: Path, project_root: Path, out_root: Path,
         errors = installed_name_errors(plugin, host_roots, shortcuts)
     if errors:
         raise ValueError("; ".join(errors))
+    from .context_eval import CASES_FILE, inspect_suites
+    if (project_root / CASES_FILE).is_file():
+        inspect_suites(project_root, strict=True)
     target = out_root / plugin["slug"]
     if target.exists():
         raise FileExistsError(f"Output already exists: {target}")
@@ -98,9 +102,6 @@ def build_release(manifest_path: Path, project_root: Path, out_root: Path,
             shutil.copy2(project_root / ENTRIES_FILE, dist / ENTRIES_FILE)
         if delivery_doc is not None:
             shutil.copy2(project_root / DELIVERY_FILE, dist / DELIVERY_FILE)
-        if package_server(delivery_doc):
-            (dist / PACKAGE_SERVER_FILE).write_text(json.dumps(server_sections(delivery_doc), indent=2),
-                                                    encoding="utf-8", newline="\n")
         copy_runtime(project_root, dist, delivery_doc)
         for src in sources:
             # A file the intake AI declared as evidence only is not shipped, and no step may point at it.
@@ -117,12 +118,16 @@ def build_release(manifest_path: Path, project_root: Path, out_root: Path,
         licenses = dist / "LICENSES"
         licenses.mkdir()
         for src, license_bytes, _ in verified:
-            (licenses / f"{src['id']}.txt").write_bytes(license_bytes)
+            if license_bytes is not None:
+                (licenses / f"{src['id']}.txt").write_bytes(license_bytes)
         lines = [f"{name} v{version} — Aggregated NOTICE", "",
                  f"The following upstream works are adapted and merged into {name}:", ""]
         for src, license_bytes, upstream_notice in verified:
-            lines.append(f"- {src['id']} — {src['license']} (see LICENSES/{src['id']}.txt)")
-            lines += [f"  {notice}" for notice in copyright_notices(license_bytes, src["license"], src.get("license_section"))]
+            if license_bytes is None:
+                lines.append(f"- {src['id']} — No license declared. No permission to redistribute is implied.")
+            else:
+                lines.append(f"- {src['id']} — {src['license']} (see LICENSES/{src['id']}.txt)")
+                lines += [f"  {notice}" for notice in copyright_notices(license_bytes, src["license"], src.get("license_section"))]
             lines.append(f"  Modified and merged into {name}.")
             if upstream_notice:
                 lines.append(upstream_notice.decode("utf-8"))
@@ -131,7 +136,7 @@ def build_release(manifest_path: Path, project_root: Path, out_root: Path,
                 lines.append(f"  Third-party notices for material included in this source: "
                              f"scripts/{src['id']}/{_helper_name(src['id'], declared)}")
             lines.append("")
-        if any(src["license"] == "Apache-2.0" for src, _, _ in verified):
+        if any(src.get("license") == "Apache-2.0" for src, _, _ in verified):
             for cap_file in (dist / "capabilities").glob("*.md"):
                 lines_ = cap_file.read_text(encoding="utf-8").splitlines()
                 end = next((i for i in range(1, len(lines_)) if lines_[i].strip() == "---"), None)
@@ -145,9 +150,22 @@ def build_release(manifest_path: Path, project_root: Path, out_root: Path,
             lines += ["Runtime Dependencies (Not Bundled):", *runtime_deps, ""]
         (dist / "NOTICE.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
         write_release_guide(dist, plugin, sources)
-        write_adapters(dist, plugin, runtime_source(project_root), capabilities=capabilities,
+        # A .mp carries a package-specific runtime only inside its release. Built-in
+        # runtimes use a zip and are regenerated. A source override takes precedence.
+        # Read the previous archive, never execute its Python during a rebuild.
+        base = previous_project if previous_project is not None else project_root
+        carried = base / "release" / plugin["slug"] / "muro"
+        runtime = runtime_source(project_root)
+        own = (project_root / "muro").is_dir()
+        if not own and (base / "project.json").is_file() and carried.is_dir():
+            if (not carried.resolve().is_relative_to(base.resolve()) or carried.is_symlink()
+                    or any(path.is_symlink() for path in carried.rglob("*"))):
+                raise ValueError("The package runtime must be a regular directory inside the project")
+            runtime = carried
+            own = True
+        write_adapters(dist, plugin, runtime, capabilities=capabilities,
                        entries=entries_doc["entries"] if entries_doc else None, delivery=delivery_doc,
-                       factory_runtime=not (project_root / "muro").is_dir())
+                       factory_runtime=not own)
         dist.replace(target)
         completed = True
         return target

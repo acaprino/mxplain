@@ -28,16 +28,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from . import project, project_store as store
+from . import invocation, project, project_store as store
 from .project_work import CHANGED
 from .sources import _blob, _git, _tagged_commit, read_blobs, tree_entries
 
 # The steps that move a whole project file: the fetch of the tip, the commit and the push. Seconds.
 NETWORK_TIMEOUT = 900.0
-NO_REPOSITORY = "This project names no repository: give it one with `muro project edit --repository`"
 NO_IDENTITY = ('Git does not know who you are ("Please tell me who you are"): set your name and your email with '
                '`git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`')
-NO_CALLER = ("No workflow of the repository calls Muro's store workflow, so nothing builds the store or publishes "
+NO_CALLER = ("No workflow of the repository calls Mukade's store workflow, so nothing builds the store or publishes "
              "the release there: run this command with --init, or add the caller of docs/project-store.md as "
              f"{store.CALLER_PATH}")
 # The scratch repository's own branch: the name of the project's branch is used only in what is fetched and pushed.
@@ -87,7 +86,8 @@ def _identity(mp: Path, cache_root: Path) -> dict:
         raise ValueError(f"The project file cannot be read: {read['error']}")
     found = store.identity(read)
     if found["url"] is None:
-        raise ValueError(NO_REPOSITORY)
+        raise ValueError("This project names no repository: give it one with "
+                         f"`{invocation.command()} project edit --repository`")
     said = store.identity_refusals(found)
     if said:
         raise ValueError("; ".join(said))
@@ -130,11 +130,14 @@ def _folder_problem(seen: Path, repo: Path, tip: str, entries: dict, slug: str) 
     return store.folder_problem(seen, slug)
 
 
-def _callers(repo: Path, tip: str, entries: dict) -> list[str]:
+def _callers(repo: Path, tip: str, entries: dict, warnings: list[str]) -> list[str]:
     """The workflows of the tip that call the store workflow."""
     names = sorted(path for path, (mode, _size) in entries.items()
                    if path.startswith(".github/workflows/") and mode in _FILE_MODES)
     texts = read_blobs(repo, tip, names)
+    if any(b"acaprino/muro/" in texts[name] for name in names):
+        warnings.append("This repository still calls Muro. Preview a workflow update with "
+                        "`mukade factory project migrate-store <checkout>` before retiring Muro.")
     return [name for name in names if store.calls_store(texts[name].decode("utf-8", "replace"))]
 
 
@@ -186,7 +189,7 @@ def _release(scratch: Path, copy: Path, sha: str, found: dict, url: str, branch:
     warnings: list[str] = []
     if "@" in urlsplit(url).netloc:
         warnings.append("The repository address in project.json holds a user name or a password, and the file is "
-                        "published with it: take it out with `muro project edit --repository`")
+                        f"published with it: take it out with `{invocation.command()} project edit --repository`")
 
     if shutil.which("git") is None:
         raise ValueError("Git is not installed, or not on PATH: a project is released with your own Git")
@@ -209,10 +212,10 @@ def _release(scratch: Path, copy: Path, sha: str, found: dict, url: str, branch:
         problem = _folder_problem(scratch / "tip", repo, tip, entries, slug)
         if problem:
             raise ValueError(problem)
-        callers = _callers(repo, tip, entries)
+        callers = _callers(repo, tip, entries, warnings)
     elif heads:
         raise ValueError(f"The repository has no branch {branch}: create it there, or name the project's branch with "
-                         "`muro project edit --repository URL --branch NAME`")
+                         f"`{invocation.command()} project edit --repository URL --branch NAME`")
 
     action, sentence = store.tag_action(sha, exists=tagged, released=held)
     if action == "fail":
@@ -223,7 +226,7 @@ def _release(scratch: Path, copy: Path, sha: str, found: dict, url: str, branch:
         if not init:
             warnings.append(NO_CALLER)
         elif store.CALLER_PATH in entries:
-            raise ValueError(f"{store.CALLER_PATH} is in the repository and does not call Muro's store workflow: "
+            raise ValueError(f"{store.CALLER_PATH} is in the repository and does not call Mukade's store workflow: "
                              "--init does not replace it. Add the caller of docs/project-store.md to the repository "
                              "by hand")
         else:

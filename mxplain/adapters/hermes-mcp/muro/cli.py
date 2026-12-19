@@ -12,6 +12,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
 
+from . import invocation
 from .core import (
     catalog_source_ids,
     read_json_object,
@@ -19,7 +20,7 @@ from .core import (
     parse_capability,
     parse_router,
 )
-from .sources import check_sources, licenses_in
+from .sources import check_sources, license_scan
 from .installer import HARNESSES as INSTALL_HARNESSES
 from .release import build_release
 from .jsonrpc import capture_command as _captured
@@ -70,7 +71,7 @@ def _run_check_sources(manifest: dict, project_root: Path, offline_pins: bool) -
     return 0
 
 
-def _run_validate(manifest: dict, project_root: Path, *, release: bool = False) -> int:
+def _run_validate(manifest: dict, project_root: Path, *, release: bool = False, evidence_root: Path | None = None) -> int:
     """Validate the package. `release` adds the checks the build makes on the AI's own records (a package that
     declares servers has its `server_review`, judged on the pinned commits), never the owner's answer."""
     from .core import validate_capabilities_and_router
@@ -126,6 +127,13 @@ def _run_validate(manifest: dict, project_root: Path, *, release: bool = False) 
     if release:
         from .evals import validate_package_examples
         validate_package_examples(project_root)
+    from .context_eval import CASES_FILE, inspect_suites
+    if (project_root / CASES_FILE).is_file():
+        try:
+            inspect_suites(project_root, strict=True, evidence_root=evidence_root)
+        except (OSError, ValueError) as exc:
+            print(exc, file=sys.stderr)
+            return 1
     print("OK: capabilities and ROUTER.md valid")
     return 0
 
@@ -166,6 +174,28 @@ def _run_eval(
         return 1
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["passed"] == report["total"] else 1
+
+
+def _run_suite(root: Path, command: str, *, cases=None, out=None, decisions=None, fleet=None,
+               budget=15, unmanaged_skills=0, cache=None) -> int:
+    from . import context_eval, factory
+    try:
+        if command == "design":
+            print(factory.test_design_prompt(root, out or root / ".muro/factory/test-design", cases))
+        elif command == "check":
+            _print_json(context_eval.inspect_suites(root, cases=cases, strict=True))
+        else:
+            options = dict(cases=cases, fleet=fleet, budget=budget, unmanaged_skills=unmanaged_skills, cache=cache)
+            if command == "prepare":
+                print(context_eval.prepare(root, out or root / ".muro/factory/context-eval", **options))
+            else:
+                report = context_eval.score(root, decisions, **options)
+                _print_json(report)
+                return int(not report["passed"])
+    except (OSError, ValueError) as exc:
+        print(f"Eval failed: {exc}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def _run_fleet_eval(args: argparse.Namespace) -> int:
@@ -227,9 +257,12 @@ def _run_harmonize(project_root: Path) -> int:
         return 1
 
 
-def _run_review(project_root: Path) -> int:
+def _run_review(project_root: Path, *, adversarial: bool = False) -> int:
+    from .factory import adversarial_prompt
     try:
-        print(review_prompt(project_root, project_root / ".muro" / "factory" / "review"))
+        target = project_root / ".muro" / "factory"
+        print(adversarial_prompt(project_root, target / "adversarial-review") if adversarial
+              else review_prompt(project_root, target / "review"))
         return 0
     except (OSError, ValueError) as e:
         print(f"Review preparation failed: {e}", file=sys.stderr)
@@ -259,7 +292,7 @@ def _run_repin(manifest_path: Path, source_id: str, to: str | None, dry_run: boo
     return 2 if row["status"] == "needs-ai" else 0
 
 
-def _run_init(directory: Path, repo_url: str, *, slug: str | None, license_name: str,
+def _run_init(directory: Path, repo_url: str, *, slug: str | None, license_name: str | None,
               goal: str, selected: list[str], release: str | None, head: bool, static: bool = False) -> int:
     from .scaffold import scaffold_package
     try:
@@ -294,12 +327,16 @@ def _run_marketplace(repository: Path, folder: str) -> int:
 
 
 def _run_license_check(folder: Path) -> int:
-    """`muro license-check FOLDER`: the license files of a folder, as JSON; the bare reason on stderr when none."""
+    """`muro license-check FOLDER`: the license files of a folder, as JSON; refuse unrecognized license files."""
     if not folder.is_dir():
         print(f"folder not found: {folder}", file=sys.stderr)
         return 1
-    licenses = licenses_in(folder)
-    if not licenses:
+    try:
+        licenses, present = license_scan(folder)
+    except OSError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    if present and not licenses:
         print("no file in the source is the complete MIT or Apache-2.0 text the factory accepts", file=sys.stderr)
         return 1
     _print_json({"licenses": licenses})
@@ -311,7 +348,11 @@ def _run_project(args: argparse.Namespace) -> int:
     muro/project_work.py, muro/project_release.py)."""
     from . import project
     try:
-        if args.project_command == "pack":
+        if args.project_command == "migrate-store":
+            from . import project_store
+            patch = project_store.migration_patch(args.repository, args.commit or project_store.muro_ref())
+            sys.stdout.write(patch)
+        elif args.project_command == "pack":
             loaded = _read_manifest(args.manifest)
             if loaded is None:
                 return 1
@@ -514,7 +555,7 @@ def _run_agent(step: str, source_id: str | None, manifest: dict, project_root: P
             return _intake_check(manifest, candidate)
         # `release`: the build's checks that need no owner, so a missing server review comes back to the model as an
         # error it can repair, and not as a refusal of the build that follows `absorb` with no round left.
-        return _captured(lambda: _run_validate(manifest, candidate, release=True))
+        return _captured(lambda: _run_validate(manifest, candidate, release=True, evidence_root=project_root))
     try:
         return run_step(step, source_id, manifest, project_root,
                         api_base, model, api_key, rounds, validate)
@@ -523,7 +564,7 @@ def _run_agent(step: str, source_id: str | None, manifest: dict, project_root: P
         return 1
 
 
-def _run_absorb(directory: Path, repo_url: str, *, slug: str | None, license_name: str,
+def _run_absorb(directory: Path, repo_url: str, *, slug: str | None, license_name: str | None,
                 goal: str, selected: list[str], release: str | None, head: bool,
                 static: bool,
                 harness: str | None, home: Path | None,
@@ -604,8 +645,8 @@ def _modern_main(argv: list[str]) -> int:
                         help="Package manifest (default: sources.json)")
 
     parser = argparse.ArgumentParser(
-        prog="muro",
-        description="Muro factory CLI. Preparation commands bundle evidence and prompts for "
+        prog=invocation.command(),
+        description="Mukade plugin factory CLI. Preparation commands bundle evidence and prompts for "
                     "the host AI and never call an LLM themselves; `mcp` serves them to an MCP "
                     "host (Claude Code, Codex), and `agent`/`absorb` run the same AI-owned steps "
                     "through an OpenAI-compatible endpoint. Python validates; it never classifies.",
@@ -627,8 +668,8 @@ def _modern_main(argv: list[str]) -> int:
     p.add_argument("source_id", help="A source id from the manifest")
     sub.add_parser("harmonize", parents=[common],
                    help="Prepare the harmonization prompt for the host AI")
-    sub.add_parser("review", parents=[common],
-                   help="Prepare the decisions-review prompt for the host AI")
+    p = sub.add_parser("review", parents=[common], help="Prepare a review prompt for the host AI")
+    p.add_argument("--adversarial", action="store_true", help="Withhold existing gold for independent review")
     p = sub.add_parser("baseline", parents=[common],
                        help="Report each source's pin against its upstream (read-only; "
                             "exit 1 when a source is behind, unknown or in error)")
@@ -646,8 +687,8 @@ def _modern_main(argv: list[str]) -> int:
     p.add_argument("repo_url", help="Git URL (or local path) of the skill/plugin to absorb")
     p.add_argument("directory", type=Path, help="New package directory (sources.json is written there)")
     p.add_argument("--slug", help="Package slug (default: derived from the repository name)")
-    p.add_argument("--license", required=True, dest="license_name",
-                   help="MIT or Apache-2.0, as the source's LICENSE says; the gate verifies it")
+    p.add_argument("--license", dest="license_name",
+                   help="MIT or Apache-2.0 when declared. Omit only when the source declares no license")
     p.add_argument("--goal", required=True, help="The source-specific intake goal")
     p.add_argument("--select", action="append", default=[], metavar="PATH",
                    help="Selected path/pattern (repeatable; the selection is curated, not implicit)")
@@ -668,7 +709,7 @@ def _modern_main(argv: list[str]) -> int:
     p.add_argument("repository", type=Path, help="The repository's folder")
     p.add_argument("folder", help="The release's folder inside it (holds adapters/<harness>), e.g. my-package")
     p = sub.add_parser("license-check", help="List the files of a folder that are the complete MIT or Apache-2.0 text "
-                                             "(a preflight, not the license gate; exit 1 when there is none)")
+                                             "(accept absent files, refuse unrecognized license text)")
     p.add_argument("folder", type=Path, help="The folder to search, e.g. a source's repository root")
     p = sub.add_parser("mcp", parents=[common],
                        help="Serve the factory as an MCP stdio server, for Claude Code, Codex or any MCP client")
@@ -691,7 +732,7 @@ def _modern_main(argv: list[str]) -> int:
     p.add_argument("repo_url")
     p.add_argument("directory", type=Path)
     p.add_argument("--slug")
-    p.add_argument("--license", required=True, dest="license_name")
+    p.add_argument("--license", dest="license_name")
     p.add_argument("--goal", required=True)
     p.add_argument("--select", action="append", default=[], metavar="PATH")
     p.add_argument("--release")
@@ -708,18 +749,25 @@ def _modern_main(argv: list[str]) -> int:
     p = sub.add_parser("eval", help="Routing eval for the host AI")
     fleet_eval = argparse.ArgumentParser(add_help=False)
     fleet_eval.add_argument("--fleet", nargs="+", type=Path, metavar="PKG_OR_MP",
-                            help="With --trigger: evaluate the combined Fleet Surface across package folders or .mp files")
+                            help="Trigger fleet, or additional packages beside the manifest for --context")
     fleet_eval.add_argument("--budget", type=int, default=15,
                             help="With --trigger --fleet: unfolded model-visible skill threshold before uniform Umbrella Folding (default 15)")
     fleet_eval.add_argument("--unmanaged-skills", type=int, default=0,
                             help="With --trigger --fleet: count of unmanaged host skills sharing the target budget (default 0)")
     fleet_eval.add_argument("--cases", type=Path, default=None,
-                            help="With --trigger --fleet: explicit fleet-wide trigger-eval-cases.json (default: projected per-package suites)")
+                            help="External context cases, or an explicit fleet trigger suite")
     fleet_eval.add_argument("--cache", type=Path, default=None, metavar="DIR",
                             help="With --trigger --fleet: unpacked .mp cache folder")
-    eval_sub = p.add_subparsers(dest="eval_command", metavar="prepare|score", required=True)
+    eval_sub = p.add_subparsers(dest="eval_command", metavar="design|check|prepare|score", required=True)
+    for name, description in (("design", "Stage the host test designer and coverage inventory"),
+                              ("check", "Require explicit routing, activation and session coverage")):
+        p = eval_sub.add_parser(name, parents=[common], help=description)
+        p.add_argument("--cases", type=Path, help="External context suite")
+        if name == "design":
+            p.add_argument("--out", type=Path)
     p = eval_sub.add_parser("prepare", parents=[common, fleet_eval],
                             help="Prepare the eval prompt and cases, without the expectations")
+    p.add_argument("--context", action="store_true", help="Prepare blind multi-turn session pairs")
     p.add_argument("--trigger", action="store_true",
                    help="Prepare Jump-1 outer-turn skill trigger eval from trigger-eval-cases.json")
     p.add_argument("--runs", type=int, default=1,
@@ -729,11 +777,15 @@ def _modern_main(argv: list[str]) -> int:
     p = eval_sub.add_parser("score", parents=[common, fleet_eval],
                             help="Score the host AI's decisions against eval-cases.json")
     p.add_argument("decisions", type=Path, help="The host AI's decisions JSON")
+    p.add_argument("--context", action="store_true", help="Check reviewed original and package traces")
     p.add_argument("--trigger", action="store_true",
                    help="Score Jump-1 trigger decisions against trigger-eval-cases.json")
     p = sub.add_parser("project", help="The .mp project file: one zip with a package, its inputs and its release")
     project_sub = p.add_subparsers(dest="project_command", required=True,
-                                   metavar="pack|unpack|extract|info|version|verify|new|edit|commit|release|simulate|simulate-prepare|simulate-check")
+                                   metavar="pack|unpack|extract|info|version|verify|new|edit|commit|release|migrate-store|simulate|simulate-prepare|simulate-check")
+    p = project_sub.add_parser("migrate-store", help="Print a patch to use Mukade for an existing Muro store")
+    p.add_argument("repository", type=Path, help="Local store checkout (read only)")
+    p.add_argument("--commit", help="Full Mukade commit to pin (default: this checkout or bundled commit)")
     p = project_sub.add_parser("pack", parents=[common],
                                help="Pack a package, its sources at their pins and a built release into a .mp")
     p.add_argument("--out", type=Path, required=True, help="The .mp file to write")
@@ -812,7 +864,7 @@ def _modern_main(argv: list[str]) -> int:
     p.add_argument("mp", type=Path, help="The .mp file")
     p.add_argument("--expect-digest", metavar="SHA256", help="Release the file only while it has this digest")
     p.add_argument("--init", action="store_true",
-                   help="Add the workflow that calls Muro's store workflow, pinned to this Muro, when the "
+                   help="Add the workflow that calls Mukade's store workflow, pinned to this Mukade, when the "
                         "repository has none")
     p.add_argument("--dry-run", action="store_true", help="Do everything but the push, and say what would be pushed")
     p.add_argument("--cache", type=Path, metavar="DIR",
@@ -875,6 +927,18 @@ def _modern_main(argv: list[str]) -> int:
             return 1
         return serve(args.manifest, tools)
     if args.command == "eval":
+        if args.eval_command in ("design", "check") or args.context:
+            if getattr(args, "trigger", False) or getattr(args, "runs", 1) != 1:
+                parser.error("--context cannot be combined with --trigger or --runs")
+            if getattr(args, "context", False) and not args.fleet and (
+                    args.budget != 15 or args.unmanaged_skills or args.cache):
+                parser.error("--budget, --unmanaged-skills and --cache require --fleet")
+            loaded = _read_manifest(args.manifest)
+            if loaded is None:
+                return 1
+            kwargs = {k: v for k, v in vars(args).items()
+                      if k in {"cases", "out", "decisions", "fleet", "budget", "unmanaged_skills", "cache"}}
+            return _run_suite(loaded[2], args.eval_command, **kwargs)
         if args.eval_command == "prepare" and args.runs != 1 and not args.trigger:
             parser.error("--runs requires --trigger")
         has_fleet_opts = (
@@ -907,7 +971,7 @@ def _modern_main(argv: list[str]) -> int:
     if args.command == "harmonize":
         return _run_harmonize(project_root)
     if args.command == "review":
-        return _run_review(project_root)
+        return _run_review(project_root, adversarial=args.adversarial)
     if args.command == "baseline":
         return _run_baseline(manifest, project_root, args.json)
     if args.command == "repin":

@@ -1,6 +1,6 @@
 {
   "servers": {
-    "mxplain-coordinator": {
+    "mxplain": {
       "type": "stdio",
       "command": "python",
       "args": [

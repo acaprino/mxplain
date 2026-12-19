@@ -149,6 +149,15 @@ Remove stale decisions and metadata if the owner removes the entire collection.
 
 ### Session text
 
+Compare effective scope before and after each added line. A method that applies
+while reading, advising or reviewing must survive a turn with no edits. A reply
+rule that applies on every turn must survive abstention, topic changes and
+specialist work. Preserve actual opt-outs, exceptions, precedence and lifetime.
+Separate the method, the specialist task, authority to act and artifact format.
+For each change give the original path, the collision and a paired multi-turn
+probe in the context suite. Keep default instructions in the session channel
+even if a related capability exists.
+
 Carry each contributing source's always-on text in its own words ("The content
 stays the source's"); do not condense or paraphrase it into guidance of your
 own. Add only the lines coexistence needs (the scope of a single-domain source,

@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "mxplain-coordinator": {
+    "mxplain": {
       "command": "python",
       "args": [
         "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py",

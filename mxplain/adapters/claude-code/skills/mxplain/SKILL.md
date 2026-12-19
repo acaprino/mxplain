@@ -1,6 +1,6 @@
 ---
 name: mxplain
-description: Use when work spans multiple MXplain areas (turning concepts, bug fixes, code, papers, PDFs or processes into verified offline interactive HTML explainers, or auditing their claims, citations, values or NaN. Includes conditional creation after an audit. Audit each new page. Exclude chat answers, decks and prose edits. If a required renderer like Visualize is unavailable, ask before invoking unless the user approved a substitute) or fits no single mxplain-* skill. MXplain multi-area coordinator; for one area invoke that mxplain-* skill instead. Never invoke a skill it absorbs; its entries name them.
+description: Use when work spans multiple MXplain areas (turning concepts, bug fixes, code, papers, PDFs or processes into verified offline interactive HTML explainers, or auditing their claims, citations, values or NaN. Includes conditional creation after an audit. Audit each new page. Exclude chat answers, decks and prose edits. If a required renderer like Visualize is unavailable, ask before invoking unless the user approved a substitute) or fits no single mxplain-* skill. For one area of MXplain, invoke the matching mxplain-* skill. Never invoke a skill it absorbs; its entries name them.
 allowed-tools: Bash(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) Bash(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) PowerShell(python ${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py *) PowerShell(python "${CLAUDE_PLUGIN_ROOT}/skills/mxplain/muro.py" *) Read(${CLAUDE_PLUGIN_ROOT}/**) Read(/${CLAUDE_PLUGIN_ROOT}/**)
 ---
 
@@ -24,7 +24,7 @@ by hand, however small the task and however short the file: size is no reason to
 capability takes two calls to reach its instructions (the catalog, then your decision), with no map and no
 approval, and one to hand its result over.
 
-Use the `coordinate` tool of the `mxplain-coordinator` server for the actions below. Its
+Use the `coordinate` tool of the `mxplain` server for the actions below. Its
 arguments, with `project` the absolute project directory in every call:
 
 - read the catalog: `{"action": "plan", "project": "<project>", "task": "<user task>", "focus": ["<mxplain- skill>", "<another mxplain- skill>"]}`

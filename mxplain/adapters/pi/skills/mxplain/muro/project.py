@@ -55,7 +55,8 @@ MISMATCH = "The plugin inside this project does not match the project: it was no
 MAX_FIELD = 200
 # What a package folder carries into a project file; anything else in the folder stays out.
 _PACKAGE_FILES = ("sources.json", "delivery.json", "ROUTER.md", "entries.json", "guide-examples.json",
-                  "eval-cases.json", "trigger-eval-cases.json", "project.json", "records.json", "history.json", "CHANGELOG.md")
+                  "eval-cases.json", "trigger-eval-cases.json", "context-eval-cases.json",
+                  "project.json", "records.json", "history.json", "CHANGELOG.md")
 _PACKAGE_FOLDERS = ("capabilities", "custom-instructions", "prompts")
 # The top level of a project file: the package's own files and folders, the copies of the inputs and the built
 # release. Nothing else is unpacked, whatever its name.
@@ -976,7 +977,8 @@ def _source_snapshot(src: dict[str, Any], package: Path, cache: Path | None) -> 
             files = _selected(repo, src["commit"], src["selected_paths"], tree)
         snapshot = {name: _Member(data, tree[name][0] == "100755") for name, data in files.items()}
         license_path, notice_path = license_files(src)
-        snapshot.setdefault(license_path, _Member(license_bytes, False))
+        if license_bytes is not None:
+            snapshot.setdefault(license_path, _Member(license_bytes, False))
         if notice is not None:
             snapshot.setdefault(notice_path, _Member(notice, False))
         for relative in snapshot:

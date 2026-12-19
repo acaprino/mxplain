@@ -3,7 +3,7 @@
 Each recipe is the adapter's own `INSTALL.md` made executable: the host's
 command run with the home the caller names, or the host's config file edited
 the way that document says. Nothing is invented here, and no recipe decides
-*whether* to install: the caller (a person, or Shinatama) already did.
+*whether* to install: the caller already did.
 """
 from __future__ import annotations
 

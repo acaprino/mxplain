@@ -20,7 +20,7 @@ from tempfile import TemporaryDirectory
 from typing import Any, Callable
 
 _TOP_LEVEL = {"ROUTER.md", "guide-examples.json", "entries.json", "delivery.json", "eval-cases.json",
-              "trigger-eval-cases.json"}
+              "trigger-eval-cases.json", "context-eval-cases.json"}
 _CAPABILITY = re.compile(r"capabilities/[a-z0-9]+(?:-[a-z0-9]+)*\.md")
 _PER_FILE_CHARS = 200_000
 _TOTAL_CHARS = 1_000_000

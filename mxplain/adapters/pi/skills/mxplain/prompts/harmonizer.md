@@ -346,6 +346,14 @@ skills and plugins are normally installed, taken from the sources' own manifests
 and skill names. The install notes tell the user to switch them off, because an
 installed original competes with the coordinator for the same requests.
 
+Use the appended test designer protocol on every pass. Begin with the original
+scope matrix before reading prior gold. Keep session defaults independent of
+skill invocation and specialist selection. Give each source a counterexample
+for any proposed narrowing or broadening. If the original and candidate
+differ, document the precise coexistence collision or repair the candidate.
+Trace a realistic first turn through discovery, routing and response, then
+a follow-up without the original keywords. Report unobserved behavior as a gap.
+
 Maintain `eval-cases.json` with representative requests in the users' own
 language. After each intake, merge, split or re-pin, trace every supported
 capability and intent pair to a case. Keep earlier cases unless the source
@@ -370,7 +378,7 @@ is missing. Walk a follow-up that changes the input. Check that the focused
 catalog still exposes both ends and the decisive exclusion. Keep examples and
 verification details out of the always-on text.
 
-Optionally maintain `trigger-eval-cases.json` beside `eval-cases.json` to test
+For a package with skills maintain `trigger-eval-cases.json` beside `eval-cases.json` to test
 outer-turn skill activation (Jump 1, before `plan` is called): include in-scope
 user requests expecting `action: "invoke"` with the right discovery skill(s) —
 covering both imperative deliverable requests and first-person conversational
@@ -487,7 +495,7 @@ satisfy the usual catalog shape. Review the policy against the same source
 coverage and authority rules as a mixed package.
 
 Return changed capability files, reviewed `guide-examples.json`, `entries.json`,
-`eval-cases.json`, optional `trigger-eval-cases.json` and `delivery.json`, and one `ROUTER.md` whose text stays within 80 lines (the catalog table's rows are not counted). Write them in the package
+the applicable intent, trigger and context suites and `delivery.json`, and one `ROUTER.md` whose text stays within 80 lines (the catalog table's rows are not counted). Write them in the package
 directory, beside `sources.json`: capabilities under `capabilities/`. Each capability must have exactly one row with
 these six columns in this order:
 
@@ -518,3 +526,13 @@ separately from mechanical validation; neither alone proves general reliability.
 Optional audit tables must be inside
 HTML comments so they are not parsed as router rows. Do not claim intake, AI
 selection, runtime checks or host integration were verified unless evidence exists.
+
+## Scope of saved results
+
+Declare the output keys each consumer needs in `reads`. Only these saved
+values, and the capability's own earlier outputs (never listed in `reads`),
+follow it across requests. Within a map, declare
+`restricted_handoff: true` on a producer whose results should reach only
+explicit readers. Trace each such handoff to both a legitimate reader and
+a nearby operation that must receive none of those results. Keep evidence
+types and limitations visible if a reader produces a derived output.

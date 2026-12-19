@@ -61,12 +61,15 @@ def _all_definitions() -> list[dict[str, Any]]:
               {**_MANIFEST, "source_id": {"type": "string"}}, ["source_id"]),
         _tool("prepare_harmonize", f"Stage the harmonization prompt. {_PREPARED}", _MANIFEST, []),
         _tool("prepare_review", f"Stage the decisions-review prompt; write REVIEW.md into the staged directory. {_PREPARED}",
+              {**_MANIFEST, "adversarial": {"type": "boolean", "description": "Withhold gold during baseline prediction"}}, []),
+        _tool("eval_design", f"Stage the source-backed test designer and coverage inventory. {_PREPARED}",
               _MANIFEST, []),
-        _tool("eval_prepare", "Stage the routing or Jump-1 trigger eval prompt and cases, without the expectations.",
-              {**_MANIFEST, "trigger": {"type": "boolean", "description": "Prepare Jump-1 trigger-eval-cases.json"},
+        _tool("eval_check", "Check authored intent, activation and context coverage offline.", _MANIFEST, []),
+        _tool("eval_prepare", "Stage blind routing, Jump-1 activation or multi-turn session cases.",
+              {**_MANIFEST, "context": {"type": "boolean"}, "trigger": {"type": "boolean", "description": "Prepare Jump-1 trigger-eval-cases.json"},
                "runs": {"type": "integer", "minimum": 1, "description": "Independent run count (requires trigger=true)"}}, []),
-        _tool("eval_score", "Score eval decisions (a JSON file or directory of run-*.json files) against eval-cases.json or trigger-eval-cases.json.",
-              {**_MANIFEST, "decisions": {"type": "string"},
+        _tool("eval_score", "Score routing or trigger decisions, or reviewed multi-turn traces with context=true.",
+              {**_MANIFEST, "decisions": {"type": "string"}, "context": {"type": "boolean"},
                "trigger": {"type": "boolean", "description": "Score Jump-1 trigger-eval-cases.json"}}, ["decisions"]),
         _tool("simulate_prepare",
               "Prepare the simulation of one request against a project's catalog. Returns {context, prompt}: "
@@ -88,12 +91,12 @@ def _all_definitions() -> list[dict[str, Any]]:
               "there now and head follows every commit), verifies the license gate, writes sources.json. "
               "The goal and the curated selection are yours to supply.",
               {"directory": {"type": "string"}, "repo_url": {"type": "string"},
-               "license": {"type": "string", "description": "MIT or Apache-2.0, as the source's LICENSE says"},
+               "license": {"type": "string", "description": "MIT or Apache-2.0. Omit only for a source with no declared license"},
                "goal": {"type": "string", "description": "The source-specific intake goal"},
                "select": {"type": "array", "items": {"type": "string"}, "description": "Selected paths/patterns"},
                "slug": {"type": "string"}, "release": {"type": "string"}, "static": {"type": "boolean"},
                "head": {"type": "boolean"}},
-              ["directory", "repo_url", "license", "goal", "select"]),
+              ["directory", "repo_url", "goal", "select"]),
         _tool("install_adapter",
               "Install a built host adapter into a harness home, with the host's own command "
               "(Claude Code, Codex, Pi, Hermes, DeepSeek or Antigravity) or config edit (OpenCode). The home path is the caller's.",
@@ -134,7 +137,14 @@ def call_tool(name: str, arguments: dict[str, Any], default_manifest: Path,
     if name == "prepare_harmonize":
         return with_manifest(lambda _m, _p, root: cli._run_harmonize(root))
     if name == "prepare_review":
-        return with_manifest(lambda _m, _p, root: cli._run_review(root))
+        return with_manifest(lambda _m, _p, root: cli._run_review(root, adversarial=bool(arguments.get("adversarial"))))
+    if name in ("eval_design", "eval_check"):
+        return with_manifest(lambda _m, _p, root: cli._run_suite(root, name.removeprefix("eval_")))
+    if name in ("eval_prepare", "eval_score") and arguments.get("context"):
+        if arguments.get("trigger") or arguments.get("runs", 1) != 1:
+            return 1, "context cannot be combined with trigger or runs"
+        decisions = Path(arguments["decisions"]) if name == "eval_score" else None
+        return with_manifest(lambda _m, _p, root: cli._run_suite(root, name.removeprefix("eval_"), decisions=decisions))
     if name == "eval_prepare":
         trigger = bool(arguments.get("trigger"))
         raw_runs = arguments.get("runs", 1)
@@ -158,7 +168,7 @@ def call_tool(name: str, arguments: dict[str, Any], default_manifest: Path,
             from .scaffold import scaffold_package
             path = scaffold_package(
                 Path(arguments["directory"]), str(arguments["repo_url"]),
-                slug=arguments.get("slug"), license_name=str(arguments["license"]),
+                slug=arguments.get("slug"), license_name=arguments.get("license"),
                 goal=str(arguments["goal"]), selected=[str(s) for s in arguments["select"]],
                 release=arguments.get("release"), head=bool(arguments.get("head")),
                 static=bool(arguments.get("static")))

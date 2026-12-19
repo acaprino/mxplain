@@ -30,7 +30,7 @@ NOTES_FOLDER = "releases"
 ALREADY_RELEASED = "the same version was already released from another file: change the version"
 # The factory's own repository on GitHub and the prefix of its release tags (`.github/release.json`): what the
 # caller of a store names. The workflow that a store calls, and the file a store keeps its caller in.
-MURO_REPOSITORY = "acaprino/muro"
+MURO_REPOSITORY = "acaprino/mukade"
 MURO_TAG_PREFIX = "v"
 STORE_WORKFLOW = ".github/workflows/project-store.yml"
 CALLER_PATH = ".github/workflows/release.yml"
@@ -173,7 +173,20 @@ def tag_action(pushed: str, *, exists: bool, released: str | None = None, tagged
 # --- the caller --------------------------------------------------------------------------------------
 
 def muro_ref() -> str:
-    """The tag of this Muro's own release: the ref a caller written by this Muro pins the store workflow to."""
+    """The packaged commit, checkout revision or release tag to pin for a new store."""
+    packaged = Path(__file__).with_name("_store_ref.txt")
+    if packaged.is_file():
+        value = packaged.read_text(encoding="ascii").strip()
+        if not re.fullmatch(r"[a-fA-F0-9]{40}", value):
+            raise Refused("Invalid project store workflow revision")
+        return value
+    # A checkout on develop has no tag for its next release.
+    root = Path(__file__).resolve().parents[2]
+    if (root / ".git").exists() and (root / STORE_WORKFLOW).is_file():
+        import subprocess
+        commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True)
+        if commit.returncode == 0 and re.fullmatch(r"[a-f0-9]{40}", commit.stdout.strip()):
+            return commit.stdout.strip()
     return f"{MURO_TAG_PREFIX}{__version__}"
 
 
@@ -189,8 +202,8 @@ def _yaml_branch(branch: str) -> str:
 
 
 def caller_workflow(branch: str, ref: str) -> str:
-    """The workflow a store repository keeps as `CALLER_PATH`: a push of a `.mp` on `branch` calls Muro's store
-    workflow at `ref` (a Muro tag or a full commit). The page docs/project-store.md shows this very text."""
+    """The workflow a store repository keeps as `CALLER_PATH`: a push of a `.mp` on `branch` calls Mukade's store
+    workflow at `ref` (a Mukade tag or a full commit). The page docs/project-store.md shows this very text."""
     return ("name: Release\n"
             "on:\n"
             "  push:\n"
@@ -200,4 +213,46 @@ def caller_workflow(branch: str, ref: str) -> str:
             "permissions: { contents: write }\n"
             "jobs:\n"
             "  store:\n"
-            f"    uses: {MURO_REPOSITORY}/{STORE_WORKFLOW}@{ref}\n")
+            f"    uses: {MURO_REPOSITORY}/{STORE_WORKFLOW}@{ref}\n"
+            f"    with:\n      muro_ref: {ref}\n")
+
+
+def migration_patch(repository: Path, commit: str) -> str:
+    """Preview a change to a standard store caller or standalone factory checkout.
+
+    This never writes the store, updates an archive or starts a release. Refuse ambiguous
+    callers instead of silently leaving one of their two revisions on the old factory.
+    """
+    import difflib
+
+    if not re.fullmatch(r"[a-f0-9]{40}", commit):
+        raise Refused("Supply the full 40-character commit of Mukade")
+    path = repository / CALLER_PATH
+    if path.is_symlink() or not path.resolve().is_relative_to(repository.resolve()):
+        raise Refused("The workflow must be a regular file inside the store")
+    original = path.read_text(encoding="utf-8")
+    old = "acaprino/muro"
+    if original.count(old) != 1:
+        raise Refused("Expected one Muro workflow or checkout in the release workflow")
+    # Match the entire pair. Keep other inputs, including packaged_inputs, unchanged.
+    caller = rf"^( +uses: ){old}/{re.escape(STORE_WORKFLOW)}@([\w.-]+)$"
+    matches = re.findall(caller, original, re.MULTILINE)
+    if matches:
+        (_, revision), = matches
+        pin = r"^( +muro_ref: )([\w.-]+)$"
+        if re.findall(r"^ +muro_ref: (.+)$", original, re.MULTILINE) != [revision]:
+            raise Refused("The workflow and muro_ref must have the same single revision")
+        updated = re.sub(caller, rf"\g<1>{MURO_REPOSITORY}/{STORE_WORKFLOW}@{commit}", original, flags=re.MULTILINE)
+        updated = re.sub(pin, rf"\g<1>{commit}", updated, flags=re.MULTILINE)
+    else:
+        checkout = rf"^( +)repository: {old}\n\1ref: [\w.-]+\n\1path: factory$"
+        python = 'PYTHONPATH="$PWD/factory"'
+        if not re.search(checkout, original, re.MULTILINE) or original.count(python) != 1:
+            raise Refused("Custom workflow. Review the factory checkout, Python path and revision by hand")
+        updated = re.sub(checkout, rf"\g<1>repository: {MURO_REPOSITORY}\n\g<1>ref: {commit}\n\g<1>path: factory",
+                         original, flags=re.MULTILINE)
+        updated = updated.replace(python, 'PYTHONPATH="$PWD/factory/factory"')
+    if not original.endswith("\n"):
+        raise Refused("Add the missing final newline to the workflow before generating a patch")
+    return "".join(difflib.unified_diff(original.splitlines(True), updated.splitlines(True),
+                                        "a/" + CALLER_PATH, "b/" + CALLER_PATH))

@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 from typing import Any, NamedTuple
 
+from . import invocation
 from .adapters import _skill_description
 from .core import parse_router, validate_plugin_identity
 from .delivery import load_delivery, session_text, unregistered_active_hooks, validate_delivery
@@ -333,6 +334,10 @@ def trigger_material(project_root: Path) -> TriggerMaterial:
         raise ValueError("Invalid delivery: " + "; ".join(delivery_errors))
     system_prompt = injected_text(session_text(delivery), plugin, capabilities, entries)
     skills = _exposed_skills(plugin, capabilities, entries)
+    return trigger_surface(plugin, system_prompt, skills)
+
+
+def trigger_surface(plugin: dict, system_prompt: str, skills: list[dict[str, str]]) -> TriggerMaterial:
     payload = json.dumps({"system_prompt": system_prompt, "skills": skills}, sort_keys=True, ensure_ascii=False)
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     return TriggerMaterial(plugin, system_prompt, skills, frozenset(item["name"] for item in skills), digest)
@@ -433,7 +438,7 @@ def prepare_trigger_eval(project_root: Path, output_dir: Path, *, runs: int = 1)
         f"Run this prompt in {runs} SEPARATE, FRESH sessions with zero shared history between trials "
         f"(never generate multiple runs inside one response — autoregressive self-conditioning invalidates variance). "
         f"Save each independent run as `run-1.json` .. `run-{runs}.json` in one directory (each using {shape}) and pass "
-        "that directory to `muro eval score --trigger`, or assemble those separate outputs into `{\"runs\": [...]}`.\n"
+        f"that directory to `{invocation.command()} eval score --trigger`, or assemble those separate outputs into `{{\"runs\": [...]}}`.\n"
         if runs > 1 else
         f"Write `decisions.json` in the shape {shape}, copying each case's `task` and `surface_digest` exactly.\n"
     )
@@ -682,7 +687,7 @@ def _fleet_eval_prompt(surface: FleetSurface, contexts: dict[str, dict[str, str]
         f"Run this prompt in {runs} SEPARATE, FRESH sessions with zero shared history between trials "
         f"(never generate multiple runs inside one response — autoregressive self-conditioning invalidates variance). "
         f"Save each independent run as `run-1.json` .. `run-{runs}.json` in one directory (each using {shape}) and pass "
-        'that directory to `muro eval score --trigger --fleet`, or assemble those separate outputs into `{"runs": [...]}`.\n'
+        f'that directory to `{invocation.command()} eval score --trigger --fleet`, or assemble those separate outputs into `{{"runs": [...]}}`.\n'
         if runs > 1
         else f"Write `decisions.json` in the shape {shape}, copying each case's `task` and `surface_digest` exactly.\n"
     )

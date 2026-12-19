@@ -1,6 +1,6 @@
 {
   "name": "mxplain",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "type": "module",
   "main": "./deepseek.mjs",
   "dsh": {
@@ -12,7 +12,7 @@
     "command": "mxplain",
     "servers": [
       {
-        "name": "mxplain-coordinator",
+        "name": "mxplain",
         "command": "python",
         "args": [
           "<package_root>/muro.py",

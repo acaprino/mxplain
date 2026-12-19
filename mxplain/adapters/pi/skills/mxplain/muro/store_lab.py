@@ -83,6 +83,18 @@ def _discovery(base, host, surface, declared):
     """Compare the exported inputs a host actually sees with the trigger suite's surface."""
     if surface.system_prompt:
         _check((base / "policy.md").read_text(encoding="utf-8") == surface.system_prompt, "Wrong system prompt")
+        if host == "antigravity":
+            from .antigravity_adapter import POLICY_TIMEOUT, RULES_LIMIT, _POLICY_HOOK
+            policy = surface.system_prompt.encode("utf-8")
+            rule = base / "rules" / "AGENTS.md"
+            if len(policy) <= RULES_LIMIT:
+                _check(rule.read_bytes() == policy, "Antigravity rule differs from session policy")
+            else:
+                handlers = _json(base / "hooks.json")[surface.plugin["slug"]]["SessionStart"]
+                expected = dict(type="command", command="python hooks/policy.py", timeout=POLICY_TIMEOUT)
+                _check(not rule.exists() and handlers[:1] == [expected] and
+                       (base / "hooks/policy.py").read_bytes() == _POLICY_HOOK.encode("utf-8"),
+                       "Antigravity SessionStart policy injection changed")
     for skill in surface.skills:
         text = (base / "skills" / skill["name"] / "SKILL.md").read_text(encoding="utf-8")
         front = f"---\nname: {skill['name']}\ndescription: {adapters._yaml_scalar(skill['description'])}\n"
@@ -113,6 +125,8 @@ def _adapters(root, release, build, surface, material, work, report):
     expected = _contents(release)
     if build:
         _compare(expected, _contents(build / plugin["slug"]), "Rebuild")
+        _compare(_contents(release, runtime=True), _contents(build / plugin["slug"], runtime=True),
+                 "Rebuilt coordinator")
     report.update(rebuild_compared=bool(build), files_per_adapter=len(expected), launchers=[], commands=len(declared))
     digest = None
     runtime = None
@@ -155,12 +169,8 @@ def _adapters(root, release, build, surface, material, work, report):
 
 
 @contextmanager
-def _coordinator(release, plugin, work):
+def _coordinator(release, path, work):
     base = release / "adapters" / "codex"
-    config = _json(base / "mcp.json")["mcpServers"][plugin["slug"] + "-coordinator"]
-    path = "skills/" + plugin["command"] + "/muro.py"
-    _check(config["command"] == "python" and config["args"] == ["${PLUGIN_ROOT}/" + path, "coordinator-server"],
-           "Invalid coordinator registration")
     server = ChildServer("lab", {"command": sys.executable, "args": ["-I", str(base / path), "coordinator-server"],
                                  "env": {"MURO_STATE_HOME": str(work / "state"), "PLUGIN_ROOT": str(base)}},
                          cwd=str(work))
@@ -224,12 +234,12 @@ def _walk(call, consumer, task, decision, names, material, fixtures, probe=None)
     """Check bound steps, resume, prior outputs and optionally cross-turn replacement."""
     intents = {selection_step_id(s): s["intent"] for s in decision["selections"]}
     if probe:
-        src, dst, key, status = probe
+        src, dst, handoff_key, status = probe
 
         def record(value):
             outputs = _values(material.by_id[src].outputs, fixtures, value)
             call(consumer, "record", direct=True, capability=src, payload=outputs)
-            _check(inputs().get(key) == outputs[key], "Direct output missing")
+            _check(inputs().get(handoff_key) == outputs[handoff_key], "Direct output missing")
 
         def inputs():
             return call(consumer, "inputs", capability=dst)["recorded_outputs"]
@@ -248,6 +258,7 @@ def _walk(call, consumer, task, decision, names, material, fixtures, probe=None)
         step = call(consumer, "plan", **task, payload=decision, confirm=True)
         mid = step["map_id"]
     prior = {}
+    restricted = {}
     for i, name in enumerate(names):
         cap = material.by_id[step_capability(name)]
         _check(step["step_id"] == name and step["capability"] == cap.id and step.get("intent") == intents.get(name),
@@ -261,8 +272,15 @@ def _walk(call, consumer, task, decision, names, material, fixtures, probe=None)
             return "direct"
         _check(step["mode"] == "step" and step["map_id"] == mid and step["remaining_steps"] == names[i + 1:],
                "Map binding or step order changed")
-        _check(all(_recorded(consumer, v, step["recorded_outputs"].get(k)) for k, v in prior.items()),
-               "Prior output lost")
+        for key, value in prior.items():
+            if key in restricted and not cap.receives(restricted[key]):
+                _check(key not in step["recorded_outputs"], "Restricted output reached an undeclared reader")
+            elif key in restricted and restricted[key] not in cap.reads and key not in step["recorded_outputs"]:
+                # A later instance of a restricted producer: the carried runtime answers, and one from 0.0.12
+                # withholds its own earlier results (self-read came later), so only a value it hands over is checked.
+                continue
+            else:
+                _check(_recorded(consumer, value, step["recorded_outputs"].get(key)), "Prior output lost")
         if i:
             resumed = call(consumer, "resume")
             _check((resumed["map_id"], resumed["step_id"]) == (mid, name), "Resume changed position")
@@ -271,13 +289,15 @@ def _walk(call, consumer, task, decision, names, material, fixtures, probe=None)
         checks = [dict(name=k, status=status if probe and not i else "pass", evidence="Replay fixture")
                   for k in step["checks"]]
         prior.update(zip(step_output_keys(name, cap.outputs), values.values()))
+        if cap.restricted_handoff:
+            restricted.update(zip(step_output_keys(name, cap.outputs), cap.outputs))
         step = call(consumer, "step", map_id=mid, capability=name, payload=dict(outputs=values, checks=checks))
     _check(step["mode"] == "completed", "Unfinished map")
     if probe:
-        _check(inputs().get(key) == (prior[key] if status == "pass" else None), "Stale cross-turn output")
+        _check(inputs().get(handoff_key) == (prior[handoff_key] if status == "pass" else None), "Stale cross-turn output")
         record("after")
         call(consumer, "complete", map_id=mid)
-        _check(inputs().get(key) == _values([key], fixtures, "after")[key], "Completion overwrote a newer record")
+        _check(inputs().get(handoff_key) == _values([handoff_key], fixtures, "after")[handoff_key], "Completion overwrote a newer record")
     return "chain" if len(names) > 1 else "single-map"
 
 
@@ -367,8 +387,27 @@ def run(root, store, build, report):
                        else (evals.classifier_material(root), []))
     surface, triggers = (evals._trigger_package(root) if (root / evals.TRIGGER_CASES_FILE).is_file()
                          else (evals.trigger_material(root), []))
+    from . import context_eval
+    report["coverage_gaps"] = context_eval.coverage(material, cases, surface, triggers)
+    portable = root / context_eval.CASES_FILE
+    external = store / ".github/context-cases.json"
+    report["context"] = dict(status="unreviewed", sources=sorted(context_eval._sources(material)),
+                             behavior="unobserved", cases=0)
+    for path in (portable, external):
+        if path.is_file():
+            _check(path.resolve().is_relative_to(root if path == portable else store), "Context suite outside project")
+            report["context"] = context_eval.validate(_json(path), material, cases, triggers, root)
+            _check(not any(report["coverage_gaps"].values()), "Incomplete intent or activation coverage")
     plugin = surface.plugin
     release = root / "release" / plugin["slug"]
+    report["stage"] = "release"
+    server, launcher = adapters.coordinator_registration(release, plugin) if material.by_id else (None, None)
+    if server and server != plugin["slug"]:
+        # Replay the discovery text carried by an older project, including its original truncation.
+        entries = (load_entries(root) or {}).get("entries", [])
+        description = adapters._skill_description(plugin, list(material.by_id.values()), entries, legacy=True)
+        skills = [dict(s, description=description) if s["name"] == plugin["command"] else s for s in surface.skills]
+        surface = evals.trigger_surface(plugin, surface.system_prompt, skills)
     samples = _fixtures(store)
     extra = samples[2]
     if extra:
@@ -386,9 +425,9 @@ def run(root, store, build, report):
         work = Path(tmp)
         report["stage"] = "release"
         report["catalog_digest"] = _adapters(root, release, build, surface, material, work, report)
-        if material.by_id:
+        if launcher:
             report["stage"] = "coordinator"
-            with _coordinator(release, plugin, work) as call:
+            with _coordinator(release, launcher, work) as call:
                 _replay(call, root, material, cases, work, samples, report)
     report.update(stage="done", status="passed")
 
@@ -409,7 +448,8 @@ def main(argv=None):
     summary = (f"Store lab **{report['status']}** · {len(report.get('launchers', []))} launchers · "
                f"{report.get('intents_replayed', 0)}/{report.get('intents', 0)} intents · "
                f"{report.get('replays', 0)} offline replays · {len(report.get('graph_only', []))} graph only · "
-               f"{report.get('trigger_cases_validated', 0)} trigger cases validated · no model evaluation")
+               f"{report.get('trigger_cases_validated', 0)} trigger cases validated · "
+               f"{report.get('context', {}).get('cases', 0)} context cases · no model evaluation")
     print(summary)
     if path := os.getenv("GITHUB_STEP_SUMMARY"):
         with open(path, "a", encoding="utf-8") as handle:

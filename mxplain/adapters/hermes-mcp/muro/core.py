@@ -57,6 +57,7 @@ class Capability:
     hooks: list[dict[str, Any]] = field(default_factory=list)
     conflicts: list[str] = field(default_factory=list)
     # Output keys of other capabilities this one uses when they are recorded (optional data flow).
+    # Its own outputs count as read without being listed (`receives`).
     reads: list[str] = field(default_factory=list)
     # Conditional prerequisites: {capability, label, when, reason}. The host AI judges `when` per task;
     # `label` is its AI-written summary for graph arrows, at most 5 words.
@@ -70,6 +71,8 @@ class Capability:
     # AI-declared: a check that applies only in some tasks, with that case in plain language. When the
     # host judges that it does not hold, it records the check as not-applicable with the reason.
     check_conditions: dict[str, str] = field(default_factory=dict)
+    # Within a shared map only declared readers may receive this producer's outputs.
+    restricted_handoff: bool = False
 
     def checks_for(self, intent: str | None) -> list[str]:
         """The checks a step serving `intent` answers; None is a step reached only through `after`."""
@@ -86,6 +89,14 @@ class Capability:
         else:
             raise ValueError(f"Capability {self.id} declares no checks for intent {intent}")
         return [name for name in self.checks if name in scoped]
+
+    def receives(self, key: str) -> bool:
+        """Whether a recorded output key reaches this capability: one it reads, or one of its own outputs.
+
+        A producer revising its earlier result needs that result, so its own outputs are read implicitly
+        (ADR-0043); `reads` lists only other capabilities' keys.
+        """
+        return key in self.reads or key in self.outputs
 
     @property
     def after_str(self) -> str:
@@ -144,6 +155,12 @@ def catalog_source_ids(sources: Any) -> set[str]:
     ):
         raise ValueError("sources.json sources must be an array of objects with source ids")
     return {source["id"] for source in sources}
+
+
+def plugin_description(plugin: dict[str, Any]) -> str:
+    """Host manifests require text even when the optional description is absent or unusable."""
+    text = plugin.get("description")
+    return text.strip() if isinstance(text, str) and text.strip() else plugin["name"]
 
 
 def validate_plugin_identity(plugin: dict[str, Any], installed_roots: list[Path] | None = None) -> list[str]:
@@ -259,7 +276,7 @@ def installed_name_errors(plugin: dict[str, Any], roots: list[Path], shortcuts: 
 # ----------------------------------------------------------------------
 CAP_FIELDS = ("id", "role", "when", "after", "outputs", "checks", "intents", "tools", "hooks", "conflicts")
 ALLOWED_CAP_FIELDS = frozenset(CAP_FIELDS) | {"reads", "needs", "output_types", "resumable", "intent_checks",
-                                              "check_conditions"}
+                                              "check_conditions", "restricted_handoff"}
 CHECK_STATUSES = frozenset({"pass", "fail", "not-tested", "not-applicable"})
 
 
@@ -407,6 +424,9 @@ def parse_capability(path: Path) -> Capability:
     front.setdefault("resumable", False)  # optional: declared step weight, never inferred from step count
     if not isinstance(front["resumable"], bool):
         raise ValueError(f"{path}: resumable must be true or false")
+    front.setdefault("restricted_handoff", False)
+    if not isinstance(front["restricted_handoff"], bool):
+        raise ValueError(f"{path}: restricted_handoff must be true or false")
     front.setdefault("output_types", {})  # optional thirteenth field: output verification hints
     if not isinstance(front["output_types"], dict) or any(
         not isinstance(k, str) or k not in front.get("outputs", []) or v not in {"path", "text", "external"}
@@ -481,6 +501,7 @@ def parse_capability(path: Path) -> Capability:
         needs=front["needs"],
         output_types=dict(front["output_types"]),
         resumable=front["resumable"],
+        restricted_handoff=front["restricted_handoff"],
         intent_checks={key: list(names) for key, names in front["intent_checks"].items()},
         check_conditions=dict(front["check_conditions"]),
     )
@@ -632,7 +653,8 @@ def validate_capabilities_and_router(
             errors.append(f"Capability {c.id}: duplicate reads entry")
         for key in c.reads:
             if key in c.outputs:
-                errors.append(f"Capability {c.id}: reads its own output {key}")
+                errors.append(f"Capability {c.id}: reads its own output {key}; a capability receives its own "
+                              "outputs without listing them")
             elif not any(key in other.outputs for other in capabilities if other.id != c.id):
                 errors.append(f"Capability {c.id}: reads {key}, which no other capability produces")
     for r in router_rows:
