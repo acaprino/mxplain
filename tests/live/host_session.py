@@ -59,7 +59,11 @@ def host_command(message: str, plugin_dirs: list[Path], max_turns: int, model: s
         command += ["--resume", session]
     for directory in plugin_dirs:
         name = plugin_name(directory)
-        allow += [f"mcp__plugin_{name}_{name}-coordinator", f"mcp__plugin_{name}_{name}"]
+        config = directory / ".mcp.json"
+        servers = json.loads(config.read_text(encoding="utf-8")).get("mcpServers", {}) if config.is_file() else {}
+        for server in (name, f"{name}-tools", f"{name}-coordinator"):
+            if servers.get(server, {}).get("args", [])[-1:] in (["coordinator-server"], ["tools-server"]):
+                allow.append(f"mcp__plugin_{name}_{server}")
         command += ["--plugin-dir", str(directory)]
     command += ["--output-format", "stream-json", "--verbose", "--max-turns", str(max_turns),
                 "--settings", json.dumps({"permissions": {"allow": allow}})]
@@ -96,7 +100,7 @@ def _first_json(text: str):
 
 def _coordinator_call(name: str, tool_input: dict, default_plugin: str):
     """A coordinator call, whichever transport the host used: the MCP tool or the launcher in a shell."""
-    match = re.fullmatch(r"mcp__plugin_([a-z0-9]+)_[a-z0-9-]+-coordinator__coordinate", name)
+    match = re.fullmatch(r"mcp__plugin_([a-z0-9-]+)_\1(?:-coordinator)?__coordinate", name)
     if match:
         payload = tool_input.get("payload")
         return {"via": "mcp", "plugin": match.group(1), "action": tool_input.get("action"), "focus": tool_input.get("focus"),

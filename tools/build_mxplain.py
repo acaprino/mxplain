@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MUKADE_REVISION = "ba6a5edc7a60eca1419a2e67d7a8a3ebcfcc5880"
+MUKADE_REVISION = "b8452350e7b1b9a4027a8436fbe2e7fb3c4a5f8d"
 DEFAULT_OPERATION = "Rebuild MXplain with audit and player tools"
 PLAYER_TOOLS = ("validate_explainer.py", "embed_visualize.py", "check_visualize.py", "visualize_venturi.mjs")
 

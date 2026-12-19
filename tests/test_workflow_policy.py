@@ -42,7 +42,7 @@ class WorkflowPolicyTests(unittest.TestCase):
                         "ROUTER.md", "delivery.json", "entries.json", "sources.json",
                     }:
                         continue
-                    if relative.parts[0] == "muro" and relative.suffix != ".py":
+                    if relative.parts[0] == "muro" and relative.suffix not in {".py", ".json"}:
                         continue
                     target = cls.package / relative
                     target.parent.mkdir(parents=True, exist_ok=True)

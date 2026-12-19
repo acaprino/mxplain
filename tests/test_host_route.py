@@ -35,7 +35,10 @@ class Host:
     def __init__(self, host, tmp_path):
         mcp_file, variable = HOSTS[host]
         adapter = RELEASE / "adapters" / host
-        server = json.loads((adapter / mcp_file).read_text(encoding="utf-8"))["mcpServers"][f"{SLUG}-coordinator"]
+        servers = json.loads((adapter / mcp_file).read_text(encoding="utf-8"))["mcpServers"]
+        assert f"{SLUG}-coordinator" not in servers
+        server = servers[SLUG]
+        assert server["args"][-1] == "coordinator-server"
         argv = [server["command"], *server.get("args", [])]
         argv = [sys.executable if argv[0] == "python" else argv[0],
                 *[part.replace("${" + variable + "}", str(adapter)) for part in argv[1:]]]
@@ -47,8 +50,11 @@ class Host:
         self.process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                         text=True, encoding="utf-8", env=env, cwd=self.project)
         self.sent = 0
-        self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                "clientInfo": {"name": "store-tests", "version": "0"}})
+        hello = self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                        "clientInfo": {"name": "store-tests", "version": "0"}})
+        assert hello["serverInfo"]["name"] == SLUG
+        plugin = json.loads((RELEASE / "sources.json").read_text(encoding="utf-8"))["plugin"]
+        assert hello["serverInfo"]["title"] == plugin["name"]
         self.rpc("notifications/initialized", answer=False)
 
     def rpc(self, method, params=None, answer=True):
