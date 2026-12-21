@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "mxplain": {
+      "command": "python",
+      "args": [
+        "${PLUGIN_ROOT}/skills/mxplain/mukade.py",
+        "coordinator-server"
+      ],
+      "env": {}
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "files": ["examples/transformer-attention.html"],
+  "outputs": {
+    "explainer_html": {"html_path": "transformer-attention.html"},
+    "verification_ledger": {"html_path": "transformer-attention.html", "verdict": "PASS"}
+  }
+}

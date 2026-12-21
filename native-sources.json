@@ -1,0 +1,11 @@
+{
+  "mxplain-skills": {
+    "repository": "https://github.com/acaprino/mxplain",
+    "commit": "d0055c7ed6bab9fd22c14fc3382ab3d11d3573bc",
+    "skills": {
+      "mxplain": "skills/mxplain/SKILL.md",
+      "mxplain-codebase": "skills/mxplain-codebase/SKILL.md",
+      "mxplain-verify": "skills/mxplain-verify/SKILL.md"
+    }
+  }
+}

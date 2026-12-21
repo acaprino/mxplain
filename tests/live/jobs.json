@@ -1,0 +1,16 @@
+{
+ "jobs": [
+  {
+   "id": "mxplain-codebase-login-flow",
+   "task": "Spiegami con una pagina HTML come funziona il flusso di login in questo repository.",
+   "files": {
+    "auth.py": "import hashlib\n\nUSERS = {}\n\ndef register(email, password):\n    USERS[email] = hashlib.sha256(password.encode()).hexdigest()\n\ndef login(email, password):\n    return USERS.get(email) == hashlib.sha256(password.encode()).hexdigest()\n",
+    "app.py": "from auth import login\n\ndef handle_login(request):\n    if login(request['email'], request['password']):\n        return {'status': 200, 'session': request['email']}\n    return {'status': 401}\n"
+   },
+   "persona": "You are Elena, a new developer on the team. You want a single HTML page you can open in the browser that explains how login works in this repository, accurate to the code. You know basic web development. You approve reasonable proposals quickly.",
+   "max_user_turns": 6,
+   "max_turns": 90,
+   "timeout": 2400
+  }
+ ]
+}

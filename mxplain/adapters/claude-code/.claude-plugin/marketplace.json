@@ -1,0 +1,17 @@
+{
+  "name": "mxplain",
+  "owner": {
+    "name": "Mukade contributors"
+  },
+  "metadata": {
+    "description": "MXplain, installed from this folder"
+  },
+  "plugins": [
+    {
+      "name": "mxplain",
+      "source": "./",
+      "description": "Use when turning concepts, bug fixes, code, papers, PDFs or processes into verified offline interactive HTML explainers, or auditing their claims, citations, values or NaN. Includes conditional creation after an audit. Audit each new page. Exclude chat answers, decks and prose edits. If a required renderer like Visualize is unavailable, ask before invoking unless the user approved a substitute.",
+      "version": "0.1.11"
+    }
+  ]
+}

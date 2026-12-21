@@ -1,0 +1,46 @@
+{
+  "policies": [],
+  "intents": [
+    {
+      "id": "spiega-repo",
+      "goal": "Raccontare l'architettura di un repository in una pagina interattiva verificata sul codice.",
+      "exclude": "Semplice risposta in chat o correzione di un bug.",
+      "command": "spiega-repo",
+      "steps": [
+        "mxplain-skills/skills/mxplain-codebase",
+        "mxplain-skills/skills/mxplain",
+        "mxplain-skills/skills/mxplain-verify"
+      ]
+    },
+    {
+      "id": "spiega-flusso",
+      "goal": "Seguire una singola richiesta nel codice, dalla chiamata agli effetti, in una pagina navigabile.",
+      "exclude": "Panoramica di tutto il progetto o modifica del comportamento.",
+      "command": "spiega-flusso",
+      "steps": [
+        "mxplain-skills/skills/mxplain-codebase",
+        "mxplain-skills/skills/mxplain",
+        "mxplain-skills/skills/mxplain-verify"
+      ]
+    },
+    {
+      "id": "spiega-concetto",
+      "goal": "Rendere un articolo, un paper o un concetto comprensibile con una pagina HTML interattiva verificata.",
+      "exclude": "Trovare nuove fonti o fornire un riassunto breve in chat.",
+      "command": "spiega-concetto",
+      "steps": [
+        "mxplain-skills/skills/mxplain",
+        "mxplain-skills/skills/mxplain-verify"
+      ]
+    },
+    {
+      "id": "spiega-verifica",
+      "goal": "Controllare numeri, citazioni e simulazioni di una spiegazione esistente contro le fonti.",
+      "exclude": "Creare da zero una nuova spiegazione.",
+      "command": "spiega-verifica",
+      "steps": [
+        "mxplain-skills/skills/mxplain-verify"
+      ]
+    }
+  ]
+}

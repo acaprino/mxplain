@@ -1,0 +1,14 @@
+{
+  "name": "mxplain",
+  "version": "0.1.11",
+  "type": "module",
+  "pi": {
+    "skills": [
+      "./skills"
+    ],
+    "extensions": [
+      "./extensions/policy.js",
+      "./extensions/mcp.js"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "servers": {
+    "mxplain": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "<path of this folder>/skills/mxplain/mukade.py",
+        "coordinator-server"
+      ],
+      "env": {}
+    }
+  }
+}
