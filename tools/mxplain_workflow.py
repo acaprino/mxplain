@@ -14,9 +14,9 @@ LEDGER_KEY = "verification_ledger"
 PASSING_VERDICTS = frozenset({"PASS", "PASS WITH FIXES"})
 AUDIT_VERDICTS = PASSING_VERDICTS | {"NEEDS SOURCE"}
 SIMULATION_PARITY = "simulation_math_parity"
-_ASSETS = Path("capabilities/assets")
-_VALIDATOR = _ASSETS / "validate_explainer.py"
-_BROWSER_CHECK = _ASSETS / "check_visualize.py"
+_SCRIPTS = Path("scripts/mxplain-skills/skills/mxplain/scripts")
+_VALIDATOR = _SCRIPTS / "validate_explainer.py"
+_BROWSER_CHECK = _SCRIPTS / "check_visualize.py"
 
 
 def require_final_audit(selections: list[dict[str, Any]]) -> None:

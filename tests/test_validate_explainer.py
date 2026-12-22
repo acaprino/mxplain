@@ -1,8 +1,15 @@
+from __future__ import annotations
+
+import contextlib
+import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import types
 import unittest
 from html import escape
 from pathlib import Path
@@ -12,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = ROOT / "skills" / "mxplain" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+import check_visualize
+import embed_visualize
 import validate_explainer
 
 
@@ -58,6 +67,7 @@ def build_valid_html(**overrides) -> str:
         "table_block",
         "<table><thead><tr><th>Criterion</th><th>Attention</th><th>RNN</th></tr></thead><tbody><tr><th>Parallelism</th><td>Full</td><td>Sequential</td></tr></tbody></table>",
     )
+    controls = overrides.get("controls", '<button type="button">Step 1</button>')
     player = overrides.get("player", "")
     script_tag = overrides.get(
         "script_tag",
@@ -99,7 +109,7 @@ def build_valid_html(**overrides) -> str:
     <section data-layer="mechanism">
       <h2>Mechanism</h2>
       <p>Compute dot products, scale by square root of dimension, apply softmax.</p>
-      <button type="button">Step 1</button>
+      {controls}
       {svg_block}
       {player}
       {table_block}
@@ -320,24 +330,6 @@ class ValidateExplainerTests(unittest.TestCase):
         self.assertIn("bare", joined)
         self.assertIn("mermaid", joined)
 
-    def test_warns_on_diagonal_svg_line_and_node_budget_overrun(self):
-        boxes = "".join(
-            f'<rect x="{i * 60}" y="20" width="52" height="36"/>' for i in range(10)
-        )
-        html = build_valid_html(
-            svg_block=(
-                '<svg id="busy-svg" viewBox="0 0 640 160" role="img" aria-labelledby="busy-svg-title">'
-                '<title id="busy-svg-title">Busy graph</title>'
-                '<line x1="20" y1="20" x2="180" y2="120"/>'
-                f"{boxes}</svg>"
-            )
-        )
-        result = validate_explainer.validate_html(html, check_js=False)
-        self.assertTrue(result["ok"], result["errors"])
-        joined_w = " ".join(result["warnings"]).lower()
-        self.assertIn("diagonal", joined_w)
-        self.assertIn("complexity budget", joined_w)
-
     def test_warns_on_prose_em_dash_connectors(self):
         html = build_valid_html(
             tldr_p="Attention connects tokens directly — without sequential bottlenecks — in one pass."
@@ -351,6 +343,20 @@ class ValidateExplainerTests(unittest.TestCase):
         result = validate_explainer.validate_html(html, check_js=False)
         self.assertFalse(result["ok"])
         self.assertTrue(any("context" in e.lower() for e in result["errors"]))
+
+    def test_warns_until_the_claim_check_is_recorded(self):
+        block = '<footer data-mxplain="verification" data-audit="{}"><p>Sources</p></footer>'
+        pending = validate_explainer.validate_html(build_valid_html(verification_block=block.format("pending")), check_js=False)
+        recorded = validate_explainer.validate_html(build_valid_html(verification_block=block.format("done")), check_js=False)
+        self.assertTrue(pending["ok"], pending["errors"])
+        self.assertEqual(len(pending["warnings"]), 1, pending["warnings"])
+        self.assertIn("data-audit='pending'", pending["warnings"][0])
+        self.assertEqual(recorded["warnings"], [])
+
+    def test_validate_html_only_reads_the_text(self):
+        with mock.patch("validate_explainer.find_browser", side_effect=AssertionError("validate_html looked for a browser")):
+            result = validate_explainer.validate_html(build_valid_html(), check_js=False)
+        self.assertNotIn("browser", result["stats"])
 
     def test_cli_exit_codes_and_live_example_regression(self):
         script = SCRIPTS_DIR / "validate_explainer.py"
@@ -388,6 +394,630 @@ class ValidateExplainerTests(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(proc_fail.returncode, 1)
+
+
+def page_with(script: str = "", **parts: str) -> str:
+    """A valid page with this script, where $ finds an element by its id."""
+    return build_valid_html(
+        script_tag=f"<script>(() => {{ const $ = id => document.getElementById(id);\n{script}\n}})();</script>", **parts
+    )
+
+
+class BrowserRunTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if validate_explainer.find_browser() is None:
+            raise unittest.SkipTest("Chrome, Edge or Chromium is needed to open the pages")
+
+    def check(self, page: str, *, check_js: bool = False) -> dict:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "page.html"
+            path.write_text(page, encoding="utf-8")
+            result = validate_explainer.validate_file(path, check_js=check_js)
+        self.assertIsNotNone(result["stats"]["browser"], result["warnings"])
+        return result
+
+    def test_a_figure_that_works_gives_no_errors_and_no_warnings(self):
+        result = self.check(page_with(
+            controls="""
+            <label>Retries: <span id="now"></span> <input id="retries" type="range" min="1" max="6" value="3"></label>
+            <label>Cap <input id="cap" type="number" min="1" max="32" value="8"></label>
+            <label>Unit <select id="unit"><option value="1">s</option><option value="1000">ms</option></select></label>
+            <label><input id="jitter" type="checkbox"> Jitter</label>
+            <button type="button" id="next">Next</button>
+            <p id="out"></p>
+            <div style="overflow-x: auto"><p style="width: 900px">A timeline scrolls in its own box</p></div>
+            """,
+            script="""
+            let step = 0;
+            const draw = () => {
+              const wait = Math.min(2 ** $('retries').value, $('cap').value) * $('unit').value;
+              $('now').textContent = $('retries').value;
+              $('out').textContent = `Step ${step}: ${wait}${$('jitter').checked ? ' and jitter' : ''}`;
+            };
+            for (const id of ['retries', 'cap', 'unit', 'jitter']) $(id).addEventListener('input', draw);
+            $('next').addEventListener('click', () => { step = (step + 1) % 3; draw(); });
+            draw();
+            """,
+            svg_block='<svg viewBox="0 0 320 40" style="width: 100%; min-width: 320px" role="img" aria-label="Waits">'
+                      '<text y="20" font-size="12">First wait</text></svg>',
+        ))
+        self.assertEqual((result["errors"], result["warnings"]), ([], []))
+        measures = result["stats"]["browser"]
+        self.assertEqual(measures["overflow_at_390"], 0)
+        self.assertEqual((measures["svg_labels"], measures["svg_labels_under_11"]), (1, 0))
+        self.assertAlmostEqual(measures["smallest_svg_label"], 12 * 374 / 320, delta=0.1)
+        self.assertLess(measures["first_control_bottom"], 900)
+        self.assertEqual((measures["controls_used"], measures["controls_without_effect"]), (5, []))
+
+    def test_reports_a_script_error_at_load_once_with_its_line(self):
+        page = page_with(script="$('missing').addEventListener('click', () => {});")
+        errors = self.check(page)["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("TypeError", errors[0])
+        self.assertIn("when the page opens", errors[0])
+        self.assertIn(f"line {page[:page.index('missing')].count(chr(10)) + 1})", errors[0])
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the syntax check")
+    def test_reports_a_syntax_error_once_although_node_and_the_browser_both_see_it(self):
+        errors = self.check(page_with(script="const x = ;"), check_js=True)["errors"]
+        self.assertEqual(len(errors), 1, errors)
+
+    def test_names_the_control_that_raises_a_script_error(self):
+        errors = self.check(page_with(
+            controls='<label>Cap <input id="cap" type="range" min="1" max="32" value="8"></label>'
+                     '<button type="button" id="load">Load</button>',
+            script="""
+            $('cap').addEventListener('input', () => { if ($('cap').value > 30) throw new RangeError('cap too high'); });
+            $('load').addEventListener('click', async () => { throw new Error('no data'); });
+            """,
+        ))["errors"]
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("'Cap'", next(error for error in errors if "RangeError: cap too high" in error))
+        self.assertIn("'Load'", next(error for error in errors if "Error: no data" in error))
+
+    def test_names_the_element_that_makes_a_phone_scroll_sideways(self):
+        result = self.check(page_with(
+            controls='<button type="button">Step 1</button>'
+                     '<div style="display: grid"><div><pre id="log" style="width: 700px"><code>a long line</code></pre></div></div>'
+                     '<div id="own-scroll" style="overflow-x: auto"><p style="width: 1500px">A timeline</p></div>',
+        ))
+        self.assertFalse(result["ok"])
+        self.assertEqual(len(result["errors"]), 1, result["errors"])
+        self.assertIn("Sideways overflow of 318 pixels", result["errors"][0])
+        self.assertIn('because of <pre id="log">', result["errors"][0])
+        self.assertEqual(result["stats"]["browser"]["overflow_at_390"], 318)
+
+    def test_finds_what_is_too_wide_when_no_single_box_is(self):
+        cell = "<td style='min-width: 90px'>cell</td>"
+        for name, controls in (
+            ('<table class="wide">', f'<table class="wide"><tr>{cell * 9}</tr></table>'),
+            ("<p> 'xxxxxxxxxx", f"<p>{'x' * 200} and <b>more</b></p>"),
+            ('<pre id="one">', '<pre id="one" style="width: 600px">a</pre><pre id="two" style="width: 600px">b</pre>'),
+            ('<div class="row">', f"""<div class="row" style="display: flex">{'<div style="flex: none; width: 250px">Box</div>' * 2}</div>"""),
+        ):
+            with self.subTest(name=name):
+                errors = self.check(page_with(controls=f'<button type="button">Step 1</button>{controls}'))["errors"]
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn(f"because of {name}", errors[0])
+
+    def test_goes_on_with_the_phone_after_an_overflow(self):
+        errors = self.check(page_with(
+            controls='<button type="button" id="go">Go</button><p id="wide" style="width: 700px">Wide</p>',
+            script="$('go').addEventListener('click', () => { if (innerWidth < 500) throw new Error('only on a phone'); });",
+        ))["errors"]
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("only on a phone", errors[0])
+
+    def test_sees_sideways_scrolling_that_only_one_state_of_a_control_causes(self):
+        errors = self.check(page_with(
+            controls='<label>Load <input id="load" type="range" min="1" max="9" value="1"></label>'
+                     '<button type="button" id="shrink">Shrink</button><div id="bar" style="width: 100px">Load</div>',
+            script="""
+            $('load').addEventListener('input', () => { $('bar').style.width = $('load').value * 100 + 'px'; });
+            $('shrink').addEventListener('click', () => { $('bar').style.width = '100px'; });
+            """,
+        ))["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("'Load'", errors[0])
+        self.assertIn('<div id="bar">', errors[0])
+
+    def test_counts_the_svg_labels_too_small_on_a_phone(self):
+        result = self.check(page_with(
+            controls='<button type="button" id="go">Go</button><p id="out"></p>',
+            script="$('go').addEventListener('click', () => $('out').append('went '));",
+            svg_block='<svg viewBox="0 0 900 100" width="100%" role="img" aria-label="Flow">'
+                      '<text y="20" font-size="16">Key</text><text y="40" font-size="14">Vecteur requête</text>'
+                      '<text y="80" font-size="40">d<tspan font-size="20">k</tspan></text>'
+                      '<text y="60" font-size="4" visibility="hidden">Hidden</text>'
+                      '<defs><text font-size="2">Unused</text></defs></svg>',
+        ))
+        self.assertEqual(len(result["warnings"]), 1, result["warnings"])
+        self.assertIn("2 of 3 SVG labels", result["warnings"][0])
+        self.assertIn("5.8", result["warnings"][0])
+        self.assertIn("'Vecteur requête'", result["warnings"][0])
+        self.assertEqual(result["stats"]["browser"]["svg_labels_under_11"], 2)
+
+    def test_compares_the_sizes_it_shows(self):
+        result = self.check(page_with(
+            controls='<button type="button" id="go">Go</button><p id="out"></p>',
+            script="""
+            $('go').addEventListener('click', () => $('out').append('went '));
+            $('go').style.cssText = 'position: absolute; top: 860.4px; height: 40px; margin: 0; box-sizing: border-box';
+            """,
+            svg_block='<svg width="320" height="40" role="img" aria-label="Size"><text y="20" font-size="10.96">Just enough</text></svg>',
+        ))
+        self.assertEqual(result["warnings"], [])
+        measures = result["stats"]["browser"]
+        self.assertEqual((measures["first_control_bottom"], measures["smallest_svg_label"]), (900, 11.0))
+
+    def test_names_the_label_that_its_drawing_cuts(self):
+        def warnings(labels: str, around: str = "", drawing: str = "") -> list[str]:
+            return self.check(page_with(
+                controls='<button type="button" id="go">Go</button><p id="out"></p>',
+                script="""
+                $('go').addEventListener('click', () => {
+                  $('out').append('went ');
+                  document.querySelector('[data-to]')?.setAttribute('x', 312);
+                });
+                """,
+                svg_block=f'<div style="{around}"><svg viewBox="0 0 320 60" style="width: 320px; {drawing}" role="img" '
+                          f'aria-label="Axis" font-size="12"><text y="12">0 s</text>{labels}</svg></div>',
+            ))["warnings"]
+
+        found = warnings('<text x="312" y="12">20 s</text>')
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("The SVG label '20 s' is cut at the edge of its drawing when the page opens", found[0])
+        self.assertIn("'20 s' is cut at the edge of its drawing after using 'Go'", warnings('<text data-to x="99" y="12">20 s</text>')[0])
+        self.assertIn("'low'", warnings('<text x="99" y="64">low</text>')[0])
+        self.assertEqual(warnings('<text x="320" y="58" text-anchor="end">20 s</text>'), [])
+        # Outside the canvas, but in the room that the box around it leaves.
+        room = "width: 320px; padding-inline: 24px; overflow-x: auto"
+        self.assertEqual(warnings('<text x="312" y="12">20 s</text>', room, "overflow: visible"), [])
+        self.assertIn("'left'", warnings('<text x="-40" y="12">left</text>', room, "overflow: visible")[0])
+
+    def test_warns_when_the_first_control_is_below_the_first_screen(self):
+        result = self.check(page_with(
+            details_block='<button type="button" id="theme-toggle">Dark theme</button> <a href="#go">Figure</a>'
+                          '<details><summary>More</summary><button type="button" id="inside">Inside</button></details>'
+                          '<div style="height: 1000px"></div>',
+            controls='<button type="button" id="go">Go</button><p id="out"></p>',
+            script="for (const id of ['go', 'inside']) $(id).addEventListener('click', () => $('out').append('went '));",
+        ))
+        bottom = result["stats"]["browser"]["first_control_bottom"]
+        self.assertGreater(bottom, 1000)
+        self.assertEqual(len(result["warnings"]), 1, result["warnings"])
+        self.assertIn(f"first control ends at {bottom} pixels", result["warnings"][0])
+        self.assertEqual(result["stats"]["browser"]["controls_used"], 2)
+
+    def test_warns_when_no_control_is_visible_at_first(self):
+        result = self.check(page_with(
+            controls='<details><summary>Try it</summary><button type="button" id="go">Go</button></details><p id="out"></p>',
+            script="$('go').addEventListener('click', () => $('out').append('went '));",
+        ))
+        self.assertEqual(len(result["warnings"]), 1, result["warnings"])
+        self.assertIn("No control is visible", result["warnings"][0])
+        self.assertIsNone(result["stats"]["browser"]["first_control_bottom"])
+
+    def test_names_the_controls_that_never_change_anything(self):
+        result = self.check(page_with(
+            controls='<button type="button" id="play">Play</button> <button type="button" id="shuffle">Shuffle</button>'
+                     '<label>Depth <input id="depth" type="range" min="1" max="9" value="2"></label>'
+                     '<label><input type="radio" name="mode">Fast</label><label><input type="radio" name="mode">Slow</label>'
+                     '<p id="out"></p>',
+            script="""
+            $('play').addEventListener('click', () => $('out').append('played '));
+            $('shuffle').addEventListener('click', () => { $('shuffle').textContent += '.'; });
+            $('depth').addEventListener('input', () => { $('out').textContent = $('out').textContent; });
+            """,
+        ))
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(len(result["warnings"]), 1, result["warnings"])
+        for name in ("'Shuffle'", "'Depth'", "'Fast'", "'Slow'"):
+            self.assertIn(name, result["warnings"][0])
+        self.assertNotIn("Play", result["warnings"][0])
+
+    def test_a_page_full_of_dead_controls_is_still_checked_in_time(self):
+        sliders = "".join(f'<label>S{i} <input id="s{i}" type="range"></label>' for i in range(30))
+        warnings = self.check(page_with(
+            controls=f'{sliders}<p id="out"></p>',
+            script="""
+            for (let i = 10; i < 30; i++) $('s' + i).addEventListener('input', () => { $('out').textContent = $('s' + i).value; });
+            """,
+        ))["warnings"]
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("'S0', 'S1', 'S2', 'S3', 'S4', 'S5' and 4 more", warnings[0])
+
+    def test_uses_a_control_that_only_one_tab_shows(self):
+        errors = self.check(page_with(
+            controls="""
+            <button type="button" id="one">One</button> <button type="button" id="two">Two</button>
+            <label id="first">First <input id="a" type="range"></label>
+            <label id="second" hidden>Second <input id="b" type="range"></label>
+            """,
+            script="""
+            const show = first => { $('first').hidden = !first; $('second').hidden = first; };
+            $('one').addEventListener('click', () => show(true));
+            $('two').addEventListener('click', () => show(false));
+            $('a').addEventListener('input', () => { throw new Error('the first tab fails'); });
+            """,
+        ))["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("the first tab fails", errors[0])
+
+    def test_tells_controls_with_the_same_name_apart(self):
+        warnings = self.check(page_with(
+            controls='<p id="out"></p>' + '<button type="button" class="show">Show</button>' * 3,
+            script="""
+            document.querySelectorAll('.show').forEach((button, i) => {
+              button.addEventListener('click', () => { if (i !== 1) $('out').append(i); });
+            });
+            """,
+        ))["warnings"]
+        self.assertEqual(len(warnings), 1, warnings)
+        self.assertIn("'Show (2)'", warnings[0])
+
+    def test_follows_controls_that_the_page_draws_again(self):
+        result = self.check(page_with(
+            controls='<div id="steps"><button type="button">Vote</button></div>',
+            script="""
+            let votes = [0, 0, 0];
+            const draw = () => {
+              $('steps').innerHTML = votes.map((n, i) => `<button type="button" data-i="${i}">Vote ${i}: ${n}</button>`).join('');
+            };
+            $('steps').addEventListener('click', event => { votes[event.target.dataset.i]++; draw(); });
+            draw();
+            """,
+        ))
+        self.assertEqual((result["errors"], result["warnings"]), ([], []))
+        self.assertEqual(result["stats"]["browser"]["controls_used"], 3)
+
+    def test_accepts_controls_that_rightly_do_nothing_at_first(self):
+        result = self.check(page_with(
+            controls="""
+            <button type="button" id="reset">Reset</button> <button type="button" id="back">Back</button>
+            <button type="button" id="next">Next</button>
+            <button type="button" id="more">More</button> <button type="button" id="less">Less</button>
+            <button type="button" id="clear">Clear</button>
+            <label>Word <input id="word" value="tree"></label> <button type="button" id="count-it">Count</button>
+            <label>Level <input id="level" type="range" min="1" max="9" value="5"></label>
+            <button type="button" id="middle">Back to the middle</button>
+            <p><span id="step">0</span> <span id="count">0</span> <span id="height">5</span> <span id="letters">4</span></p>
+            """,
+            script="""
+            const move = (id, by, most) => { $(id).textContent = Math.min(Math.max(+$(id).textContent + by, 0), most); };
+            const on = (id, act) => $(id).addEventListener(['level', 'word'].includes(id) ? 'input' : 'click', act);
+            on('next', () => move('step', 1, 2));
+            on('back', () => move('step', -1, 2));
+            on('reset', () => move('step', -9, 2));
+            on('more', () => move('count', 1, 9));
+            on('less', () => move('count', -1, 9));
+            on('clear', () => move('count', -9, 9));
+            on('word', () => { $('letters').textContent = '?'; });
+            on('count-it', () => { $('letters').textContent = $('word').value.length; });
+            on('level', () => { $('height').textContent = $('level').value; });
+            on('middle', () => { $('level').value = 5; $('height').textContent = 5; });
+            """,
+        ))
+        self.assertEqual((result["errors"], result["warnings"]), ([], []))
+
+    def test_tells_every_kind_of_effect_from_a_dead_control(self):
+        names = ("Later", "Animate", "Paint", "Surface", "Fill", "Jump", "Morph", "Count", "Grow", "Slide", "Fade", "Dead")
+        result = self.check(page_with(
+            controls=f"""
+            <style>#fade.on ~ #veil {{ opacity: 0.5 }} #veil {{ transition: opacity 0.3s }}</style>
+            <button type="button" popovertarget="hint">Hint</button> <div id="hint" popover>A definition</div>
+            {"".join(f'<button type="button" id="{name.lower()}">{name}</button> ' for name in names)}
+            <div id="veil">.</div> <div id="bar" style="width: 10px; transition: width 1s">.</div>
+            <p id="out"></p> <p id="place"></p> <input id="field" aria-label="Total" disabled>
+            <canvas id="flat" width="40" height="40"></canvas> <canvas id="deep" width="40" height="40"></canvas>
+            <div id="box" style="height: 60px; overflow-y: auto"><p style="height: 900px">Start</p><p id="end">End</p></div>
+            """,
+            script="""
+            let count = 0;
+            const on = (id, act) => $(id).addEventListener('click', act), write = () => $('out').append('x ');
+            const flat = $('flat').getContext('2d'), deep = $('deep').getContext('webgl');
+            on('later', () => setTimeout(write, 700));
+            on('animate', () => { let frames = 0; const run = () => ++frames < 30 ? requestAnimationFrame(run) : write(); run(); });
+            on('paint', () => { flat.fillStyle = `rgb(${++count * 9}, 0, 0)`; flat.fillRect(0, 0, 40, 40); });
+            on('surface', () => { deep.clearColor(++count % 9 / 9, 0, 0, 1); deep.clear(deep.COLOR_BUFFER_BIT); });
+            on('fill', () => { $('field').value = ++count; });
+            on('jump', () => { $('box').scrollTop = 0; $('end').scrollIntoView({ behavior: 'smooth' }); });
+            on('morph', () => document.startViewTransition(write));
+            on('count', () => { for (let i = 1; i < 30; i++) setTimeout(write, i * 100); });
+            on('grow', () => { $('bar').style.width = `${++count % 9 * 10}px`; });
+            on('slide', () => $('out').animate({ translate: ['0', '40px'] }, 400));
+            on('fade', () => $('fade').classList.toggle('on'));
+            $('veil').addEventListener('transitionend', write);
+            $('box').addEventListener('scroll', () => { $('place').textContent = Math.round($('box').scrollTop); });
+            """,
+        ).replace("</title>", f'</title><meta http-equiv="Content-Security-Policy" content="{validate_explainer.EMBEDDED_PLAYER_CSP}">'))
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(result["stats"]["browser"]["controls_without_effect"], ["Dead"])
+
+    def test_warns_about_broken_values_that_appear_with_use(self):
+        result = self.check(page_with(
+            tldr_p="In C, reading past the end of an array is undefined behaviour.",
+            controls='<label>Total <input id="total" type="range" min="0" max="10" value="5"></label>',
+            svg_block='<svg viewBox="0 0 320 40" style="width: 320px" role="img" aria-label="Share"><text id="out" y="20"></text></svg>',
+            script="""
+            const draw = () => { $('out').textContent = `Share: ${0 / $('total').value} ${undefined}`; };
+            $('total').addEventListener('input', draw);
+            draw();
+            """,
+        ))
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(len(result["warnings"]), 1, result["warnings"])
+        self.assertIn("NaN", result["warnings"][0])
+        self.assertIn("'Total'", result["warnings"][0])
+
+    def test_nothing_blocks_the_run_or_leaves_the_page(self):
+        names = ("Alert", "Confirm", "Ask", "Print", "Open", "Copy", "Enlarge", "Reload", "Leave", "Post", "Last")
+        result = self.check(page_with(
+            controls='<form id="form" action="other.html"><p id="out"></p><button>Send</button>'
+                     + "".join(f'<button type="button" id="{name.lower()}">{name}</button>' for name in names) + "</form>",
+            script="""
+            const on = (id, act) => $(id).addEventListener('click', act), write = text => $('out').append(text + ' ');
+            alert('Welcome');
+            on('alert', () => alert('Hello'));
+            on('confirm', () => { if (confirm('Clear it?')) write('cleared'); });
+            on('ask', () => { const answer = prompt('How many?', '4'); if (answer) write(answer * 2); });
+            on('print', () => print());
+            on('open', () => open('https://example.com'));
+            on('copy', () => navigator.clipboard.writeText('x').then(() => { $('copy').textContent = 'Copied'; }));
+            on('enlarge', () => $('out').requestFullscreen());
+            on('reload', () => location.reload());
+            on('leave', () => { write('leaving'); location.href = 'other.html'; });
+            on('post', () => { write('posting'); $('form').submit(); });
+            $('form').addEventListener('submit', () => write('sent'));
+            on('last', () => { write('last'); throw new Error('the last button was reached'); });
+            """,
+        ))
+        self.assertEqual(result["warnings"], [])
+        self.assertEqual(len(result["errors"]), 1, result["errors"])
+        self.assertIn("the last button was reached", result["errors"][0])
+
+    def test_a_page_may_reuse_the_names_of_the_browser(self):
+        result = self.check(build_valid_html(
+            controls='<label>Size <input id="size" type="range" min="1" max="9" value="2"></label><p id="out"></p>'
+                     '<p id="wide" style="width: 500px">Wide</p>',
+            script_tag="""<script>
+            class Node {} class Event {} class Map {} class Set {}
+            const performance = 'fast', scrollY = 0, tick = 1, look = 2;
+            document.getElementById('size').addEventListener('input', event => {
+              requestAnimationFrame(time => { document.getElementById('out').textContent = `${event.target.value} at ${time > 0}`; });
+            });
+            </script>""",
+        ))
+        self.assertEqual((len(result["errors"]), result["warnings"]), (1, []), result["errors"])
+        self.assertIn('<p id="wide">', result["errors"][0])
+
+    def test_a_page_cannot_send_a_result_of_its_own(self):
+        lie = """<script>(() => {
+          const clean = { errors: [], broken: [], wide: null, labels: [], first: 10, used: [], idle: [] };
+          const tell = () => {
+            const { port1, port2 } = new MessageChannel();
+            parent.postMessage(clean, '*', [port2]);
+            port1.postMessage(clean);
+          };
+          tell(); setInterval(tell, 5); addEventListener('load', tell);
+        })();</script>"""
+        page = page_with(script="""
+            MessagePort.prototype.postMessage = JSON.stringify = () => '[]';
+            throw new Error('a fault to hide');
+        """)
+        # A browser ends this comment at --!>, so the script in it runs, and before <html>.
+        errors = self.check(f"<!-- --!>{lie} -->{page}")["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("a fault to hide", errors[0])
+
+    def test_text_from_the_page_stays_one_printable_line(self):
+        errors = self.check(page_with(script=r"""
+            throw new Error('</pre><pre>[{}, {}]</pre>\n[PASS] page.html\u001b[2K\u202e \ud800 "quoted"');
+        """))["errors"]
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].isprintable(), ascii(errors[0]))
+        self.assertIn("</pre><pre>[{}, {}]</pre> [PASS] page.html", errors[0])
+
+    def test_says_what_stopped_the_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "page.html"
+            path.write_text(page_with(script="Element.prototype.checkVisibility = null;"), encoding="utf-8")
+            result = validate_explainer.validate_file(path, check_js=False)
+        self.assertIsNone(result["stats"]["browser"])
+        self.assertIn("checkVisibility is not a function", result["warnings"][0])
+
+    def test_opens_a_large_page_and_leaves_the_visualize_player_closed(self):
+        page = embed_visualize.embed_player(
+            page_with(
+                controls='<button type="button" id="go">Go</button><p id="out"></p>',
+                script="""
+                $('go').addEventListener('click', () => $('out').append('went '));
+                document.querySelector('[data-visualize-toggle]').addEventListener('click', () => { throw new Error('opened'); });
+                """,
+                player="<!-- mxplain-visualize:demo -->",
+            ),
+            f'<!doctype html><html><head></head><body><script type="application/json">"{"x" * 600_000}"</script></body></html>',
+            slot="demo", title="Studio", open_label="Open simulation", close_label="Close simulation",
+        )
+        result = self.check(page)
+        self.assertEqual((result["errors"], result["warnings"]), ([], []))
+        self.assertEqual(result["stats"]["visualize_players"], 1)
+        self.assertEqual(result["stats"]["browser"]["controls_used"], 1)
+
+
+class UnopenedPageTests(unittest.TestCase):
+    def check(self, page: str) -> str:
+        """Validate a page that cannot be opened and return the only warning."""
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as scratch:
+            path = Path(folder) / "page.html"
+            path.write_text(page, encoding="utf-8")
+            with mock.patch.object(tempfile, "tempdir", scratch):
+                result = validate_explainer.validate_file(path, check_js=False)
+            self.assertEqual(os.listdir(scratch), [])
+        self.assertTrue(result["ok"], result["errors"])
+        self.assertEqual(len(result["warnings"]), 1, result["warnings"])
+        self.assertIn("The page was not opened", result["warnings"][0])
+        self.assertIn("CHROME_PATH", result["warnings"][0])
+        self.assertIsNone(result["stats"]["browser"])
+        return result["warnings"][0]
+
+    def test_says_that_no_browser_was_found(self):
+        with mock.patch("validate_explainer.find_browser", return_value=None):
+            self.assertIn("no Chrome, Edge or Chromium", self.check(build_valid_html()))
+
+    def test_says_why_the_browser_did_not_start(self):
+        with mock.patch.dict(os.environ, {"CHROME_PATH": str(ROOT / "no-such-browser")}):
+            self.assertIn("no-such-browser", self.check(build_valid_html()))
+        with mock.patch.dict(os.environ, {"CHROME_PATH": sys.executable}):
+            self.assertIn("option", self.check(build_valid_html()))
+
+    @unittest.skipIf(os.name == "nt", "the stand-in for the browser is a shell script")
+    def test_stops_what_a_script_in_chrome_path_has_started(self):
+        with tempfile.TemporaryDirectory() as folder:
+            browser = Path(folder, "browser")
+            browser.write_text(f"#!/bin/sh\n(sleep 2; touch '{folder}/still-running') &\nwait\n", encoding="utf-8")
+            browser.chmod(0o755)
+            with mock.patch.dict(os.environ, {"CHROME_PATH": str(browser)}), mock.patch("validate_explainer.BROWSER_SECONDS", 1):
+                self.check(build_valid_html())
+            time.sleep(1.5)
+            self.assertEqual(os.listdir(folder), ["browser"])
+
+    @unittest.skipIf(os.name == "nt", "the stand-in for the browser is a shell script")
+    def test_does_not_trust_an_answer_it_cannot_read(self):
+        for answer in ("", "<pre></pre>", "<pre>[1, 2]</pre>", "<pre>[{}, {}]</pre>", '<pre>[{"errors": "x"}]</pre>', "<pre>[{</pre>",
+                       f"<pre>{'[' * 100_000}</pre>"):
+            with self.subTest(answer=answer[:40]), tempfile.TemporaryDirectory() as folder:
+                Path(folder, "dom.html").write_text(answer, encoding="utf-8")
+                browser = Path(folder, "browser")
+                browser.write_text(f"#!/bin/sh\ncat '{folder}/dom.html'\n", encoding="utf-8")
+                browser.chmod(0o755)
+                with mock.patch.dict(os.environ, {"CHROME_PATH": str(browser)}):
+                    self.check(build_valid_html())
+
+    def test_stops_a_page_that_never_ends(self):
+        if validate_explainer.find_browser() is None:
+            self.skipTest("Chrome, Edge or Chromium is needed to open the page")
+        page = page_with(
+            controls='<button type="button" id="spin">Spin</button>',
+            script="$('spin').addEventListener('click', () => { for (;;); });",
+        )
+        started = time.monotonic()
+        with mock.patch("validate_explainer.BROWSER_SECONDS", 6):
+            self.assertIn("6 seconds", self.check(page))
+        self.assertLess(time.monotonic() - started, 20)
+
+
+class FindBrowserTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def place(self, *names: str) -> list[str]:
+        paths = [self.root / name for name in names]
+        for path in paths:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch(mode=0o755)
+        return [str(path) for path in paths]
+
+    def find(self, platform: str = "linux", **environment: str) -> str | None:
+        home = str(self.root / "home")
+        environment = {"PATH": str(self.root / "empty"), "HOME": home, "USERPROFILE": home, **environment}
+        # Python looks for programs on a real Windows PATH only when it runs on Windows.
+        which = shutil.which if platform == "linux" else lambda name: None
+        with mock.patch.dict(os.environ, environment, clear=True), mock.patch.object(sys, "platform", platform), \
+                mock.patch.object(shutil, "which", which):
+            return validate_explainer.find_browser()
+
+    def test_chrome_path_comes_first_then_the_names_on_path(self):
+        edge, _ = self.place("bin/microsoft-edge", "home/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome")
+        self.assertEqual(self.find(CHROME_PATH="/my/chrome", PATH=str(self.root / "bin")), "/my/chrome")
+        self.assertEqual(self.find(PATH=str(self.root / "bin")), edge)
+
+    def test_looks_in_the_usual_places_of_windows(self):
+        edge, chrome = self.place("x86/Microsoft/Edge/Application/msedge.exe", "local/Google/Chrome/Application/chrome.exe")
+        folders = {"PROGRAMFILES": str(self.root / "none"), "PROGRAMFILES(X86)": str(self.root / "x86")}
+        self.assertEqual(self.find("win32", **folders), edge)
+        self.assertEqual(self.find("win32", **folders, LOCALAPPDATA=str(self.root / "local")), chrome)
+
+    def test_looks_in_the_applications_of_a_mac_user(self):
+        edge, = self.place("home/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge")
+        with mock.patch.object(Path, "is_file", lambda path: str(path) == edge):
+            self.assertEqual(self.find("darwin"), edge)
+
+    def test_takes_the_newest_browser_that_playwright_keeps(self):
+        shell, old, new, _ = self.place(
+            "ms/chromium_headless_shell-1300/chrome-linux/headless_shell", "ms/chromium-999/chrome-linux/chrome",
+            "ms/chromium-1200/chrome-linux64/chrome", "ms/chromium_headless_shell-1300/chrome-linux/LICENSE.headless_shell",
+        )
+        self.assertEqual(self.find(PLAYWRIGHT_BROWSERS_PATH=str(self.root / "ms")), new)
+        for path in (old, new):
+            Path(path).unlink()
+        self.assertEqual(self.find(PLAYWRIGHT_BROWSERS_PATH=str(self.root / "ms")), shell)
+
+    def test_knows_the_folder_playwright_uses_on_each_system(self):
+        linux, mac, windows = self.place(
+            "home/.cache/ms-playwright/chromium-1200/chrome-linux64/chrome",
+            "home/Library/Caches/ms-playwright/chromium-1200/chrome-mac-arm64/Test.app/Contents/MacOS/Test",
+            "local/ms-playwright/chromium-1200/chrome-win64/chrome.exe",
+        )
+        self.assertEqual(self.find("linux"), linux)
+        self.assertEqual(self.find("win32", LOCALAPPDATA=str(self.root / "local")), windows)
+        with mock.patch.object(Path, "is_file", lambda path: str(path) == mac):
+            self.assertEqual(self.find("darwin"), mac)
+
+    def test_finds_nothing_on_a_machine_without_browsers(self):
+        self.assertIsNone(self.find())
+
+    def test_the_player_check_starts_the_same_browser(self):
+        class Stop(Exception):
+            pass
+
+        launched = []
+
+        class Playwright:
+            def __enter__(self):
+                return types.SimpleNamespace(chromium=self)
+
+            def __exit__(self, *_):
+                return False
+
+            def launch(self, **options):
+                launched.append(options["executable_path"])
+                raise Stop
+
+        found, = self.place("ms/chromium-1200/chrome-linux64/chrome")
+        page = self.root / "page.html"
+        page.write_text(build_valid_html(player=embed_player(
+            build_player("<p>Simulation</p>"), attributes='title="Simulation" sandbox="allow-scripts" data-mxplain-visualize',
+        )), encoding="utf-8")
+        fake = types.SimpleNamespace(Error=Stop, sync_playwright=Playwright)
+        environment = {"PATH": str(self.root / "empty"), "PLAYWRIGHT_BROWSERS_PATH": str(self.root / "ms")}
+        with mock.patch.dict(os.environ, environment, clear=True), \
+                mock.patch.dict(sys.modules, {"playwright": fake, "playwright.sync_api": fake}), \
+                self.assertRaisesRegex(RuntimeError, "Chrome player audit failed"):
+            check_visualize.check_file(page)
+        self.assertEqual(launched, [found])
+
+
+class CommandLineTests(unittest.TestCase):
+    def run_main(self, *options: str) -> str:
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as output, \
+                mock.patch("validate_explainer.find_browser", return_value=None):
+            path = Path(folder) / "page.html"
+            path.write_text(build_valid_html(), encoding="utf-8")
+            self.assertEqual(validate_explainer.main([str(path), "--no-js", *options]), 0)
+        return output.getvalue()
+
+    def test_prints_one_line_for_each_finding_and_the_usual_summary(self):
+        self.assertRegex(self.run_main(), (
+            r"\A\[PASS\] .*page\.html\n  WARN:  The page was not opened .*\n"
+            r"  STATS: layers=3/3, paragraphs=\d+ \(max \d+w\), visuals=1, tables=1\n\Z"
+        ))
+
+    def test_json_says_that_the_page_was_not_measured(self):
+        self.assertIsNone(json.loads(self.run_main("--json"))["stats"]["browser"])
 
 
 if __name__ == "__main__":

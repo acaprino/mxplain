@@ -1,101 +1,62 @@
 ---
 name: mxplain-verify
 description: >-
-  Run a rigorous claim-by-claim anti-hallucination fact-check on an HTML
-  explainer (or draft article) against primary sources, source code, or direct
-  computation. Detects fabricated numbers, broken formulas, mismatched interactive
-  JS simulations, misquoted code, and analogies disguised as facts, then repairs
-  or cuts every unsupported claim and stamps a verification ledger. Use after
-  generating any explainer with `mxplain` or `mxplain-codebase`, or standalone
-  whenever the user asks to fact-check or audit an existing explainer.
+  Check every claim of an HTML explainer against its source, the real code or a
+  calculation of its own, then correct or remove what does not hold. Finds
+  invented numbers, wrong formulas, figures that compute something else, misquoted
+  code, and analogies told as facts. Use after building a page with `mxplain` or
+  `mxplain-codebase`, or when the user asks to fact-check an existing explainer.
 license: MIT
 compatibility: >-
-  Works standalone or as the mandatory final quality gate for `mxplain` and
-  `mxplain-codebase`. Compatible with Antigravity, Claude Code, Gemini CLI,
-  Codex, Cursor, and Agent Skills hosts.
+  Works alone or as the last step of `mxplain`. Python 3 recomputes the numbers and
+  checks the page again.
 metadata:
   plugin: mxplain
-  version: "0.0.1"
 ---
 
-# MXplain Verify — Anti-Hallucination Quality Gate
+# Check the claims of an explainer
 
-An explainer that reads smoothly while teaching something wrong is worse than no
-explainer at all. This skill audits every checkable claim in an explainer before it
-reaches the reader.
+A page that reads well and teaches something false is worse than no page. Go back to the sources: neither memory nor the notes used to write the page count as evidence.
 
-Read [verification-rubric.md](./references/verification-rubric.md) for severity
-tiers, epistemic tags, and repair rules.
+## 1. List the claims
 
-## Core Invariants
+Read the whole page, with its headings, tables, drawing labels and scripts. A claim is one statement that can be wrong by itself. List:
 
-1. **Zero unverified factual claims ship.** Every checkable fact is either
-   **Verified** against a primary source / real code / direct computation, **Fixed**
-   to match the evidence, or **Cut**.
-2. **Analogies are never facts.** Every intuitive metaphor must be explicitly marked
-   as an analogy and include a one-line boundary stating where the analogy stops
-   holding.
-3. **Simulation parity is mandatory.** If an interactive HTML widget computes
-   numbers, curves, probabilities, or state transitions in JavaScript, verify the JS
-   implementation against the actual formula or algorithm — not just the prose.
-4. **Never verify from vibes.** If a source file, URL, or codebase exists, re-read
-   it directly. If a calculation is claimed, run the math (in Python or by exact
-   arithmetic) to confirm every displayed digit.
+- facts, names, dates, definitions, quotations
+- numbers, units, formulas and the worked example
+- what each script computes, and the sentences it writes in each state
+- paths, symbols, line numbers, snippets and the order of the steps
+- two parts of the page that contradict each other, or use one word for two things
 
-## Audit Workflow
+## 2. Check each one
 
-### Step 1: Extract the Claim Inventory
-Read the entire HTML explainer (prose, tables, SVG labels, and `<script>`
-simulation logic) and extract every checkable item into 4 buckets:
-1. **Factual & Historical Claims** (dates, authors, paper titles, definitions, specs)
-2. **Numbers, Formulas & Worked Examples** (equations, toy calculations, complexity bounds)
-3. **Interactive JS Logic** (do sliders/steppers compute the true formula or fake it?)
-4. **Codebase References** (file paths, symbol names, line numbers, snippets, control flow)
+| Claim about | Evidence |
+|---|---|
+| Code | The file, opened again: path, symbol, line numbers, every character of the snippet, the condition of each branch |
+| A document | The passage itself: its numbers, its conditions, its negations, and what the authors say they did not show |
+| A concept | The primary source, not another explanation of it. Where it uses something without defining it, an independent implementation |
+| A calculation | Your own, in Python, written without copying the code of the page. For a number that the page derives itself, also what it leaves out |
+| A figure | The values that the page shows, against your own calculation: in every state if they are few, otherwise at the start, at both ends of every control and at one point between. For random draws, a larger sample of your own |
+| The text beside a figure | Each word names the quantity that the code uses, with the meaning the page gave it before |
+| A Visualize scene | Its states against your own sequence, then `python ../mxplain/scripts/check_visualize.py <file.html>` |
 
-### Step 2: Verify Against Ground Truth
-Check each item using the highest-authority source available:
-- **Codebase explainer:** Re-read the exact files and line ranges in the workspace.
-  Verify verbatim snippets character-for-character and confirm branch conditions.
-- **Document / Paper / Article explainer:** Compare against the original file, PDF,
-  or URL. Check that paraphrasing did not invert a caveat, scope limit, or result.
-- **General technical concept:** Check canonical primary specifications (RFCs,
-  official docs, original papers) and run Python to double-check every worked
-  arithmetic example and interactive widget output.
-- **Embedded Visualize Studio:** Inspect the embedded HTML and the simulation
-  code. Compare representative and boundary state transitions with an
-  independent trace, then run `../mxplain/scripts/check_visualize.py` against
-  the explainer. Browser success and matching model evidence are both required
-  for a passing audit.
+To read the values, open the page in a browser that you can drive, or run its functions in Node. Each claim ends as verified, corrected, removed, or not verifiable. An analogy proves nothing: it must be labelled as one and say where it stops being true.
 
-Classify every item:
-- `VERIFIED` — matches primary source, real code, or exact computation.
-- `FIXED` — had an inaccuracy, stale line number, overstatement, or math drift;
-  corrected in the HTML file.
-- `CUT` — could not be grounded in any verifiable source and was removed rather
-  than left as speculation.
-- `ANALOGY_TAGGED` — pedagogical simplification explicitly marked as analogy with
-  its breakdown limit stated.
-- `UNVERIFIABLE` — source is offline/unavailable; explicitly flagged to the user
-  instead of stamped as verified (never hide an unchecked claim).
+## 3. Correct the page
 
-### Step 3: Repair In Place
-Apply fixes directly to the HTML file:
-- Fix factual errors, wrong formulas, and drifted JS widget math.
-- Replace vague absolute claims (*"always"*, *"10x faster"*) with accurate scoped
-  statements or cut unsupported numbers.
-- Remove any leftover `[UNVERIFIED]`, `TODO`, or placeholder text.
-- Update the HTML's Verification Ledger (`data-mxplain="verification"`) with:
-  - Verification status (`Verified` or `Partial — see notes`)
-  - Primary sources / files checked
-  - Counts (`Verified`, `Fixed`, `Cut`, `Unverifiable`)
-  - Audit date
+- Correct what is wrong. Remove what no source supports. Narrow what says more than its source: "always", "never", "ten times faster".
+- Something you could not check stays only if the page says so beside it.
+- A correction is a new claim: check it too, then read the page once more from the top.
+- Fill in the block `data-mxplain="verification"`: the sources opened, the date, and how many claims were verified, corrected, removed and not verifiable. Slips of language do not count. Write the date also in `data-audit`, as `YYYY-MM-DD`.
 
-### Step 4: Re-Validate and Report
-If the explainer was edited during repair:
-1. Re-run the HTML validator (resolve `../mxplain/scripts/validate_explainer.py`
-   relative to this skill's directory, if available) to guarantee fixes broke
-   neither HTML structure nor JS syntax.
-2. Output a concise **Verification Ledger** table in chat summarizing:
-   - Verdict (`PASS` / `PASS WITH FIXES` / `NEEDS SOURCE`)
-   - Total claims audited (`Verified`, `Fixed`, `Cut`, `Unverifiable`)
-   - Specific items fixed or cut (one line each, max 5 visible unless asked for full log).
+Then run `python ../mxplain/scripts/build_page.py <file.html>` until it reports no `ERROR`. The path starts at the folder of this skill.
+
+If the user asked only for a report, leave the file as it is and list the corrections.
+
+## 4. Report
+
+- **PASS:** nothing had to be corrected.
+- **PASS WITH FIXES:** everything wrong was corrected or removed, and the page was checked again.
+- **NEEDS SOURCE:** something the page depends on could not be checked. Say what, and which source would settle it.
+
+Add the four counts and the corrections, the most serious first, at most five unless the user wants them all.

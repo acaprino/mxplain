@@ -38,7 +38,7 @@ class WorkflowPolicyTests(unittest.TestCase):
                     if not entry.startswith(prefix) or entry.endswith("/"):
                         continue
                     relative = Path(entry[len(prefix):])
-                    if relative.parts[0] not in {"capabilities", "prompts", "mukade", "muro"} and relative.name not in {
+                    if relative.parts[0] not in {"capabilities", "prompts", "scripts", "mukade", "muro"} and relative.name not in {
                         "ROUTER.md", "delivery.json", "entries.json", "sources.json",
                     }:
                         continue

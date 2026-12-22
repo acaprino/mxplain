@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+/* In a layer, so that the styles a page adds for its own figure always win */
+@layer shell {
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#F4F7FA, #0B0F17);
+  --surface: light-dark(#FCFDFE, #111827);
+  --surface-subtle: light-dark(#EBF0F6, #182234);
+  --border: light-dark(#D5DFE9, #253247);
+  --border-strong: #64748B;
+  --ink: light-dark(#0F172A, #F1F5F9);
+  --ink-secondary: light-dark(#1E293B, #DBE4F0);
+  --ink-muted: light-dark(#475569, #94A3B8);
+  --accent: light-dark(#0369A1, #77B2DF);
+  --accent-soft: light-dark(#E0F2FE, #132B3D);
+  --accent-ink: light-dark(#075985, #A2D1F6);
+  --on-accent: light-dark(#F8FAFC, #0B0F17);
+  --badge-verified-ink: light-dark(#065F46, #6EE7B7);
+  --badge-verified-bg: light-dark(#ECFDF5, #062E22);
+  --badge-verified-border: light-dark(#A7F3D0, #065F46);
+  --badge-analogy-ink: light-dark(#92400E, #FCD34D);
+  --badge-analogy-bg: light-dark(#FFFBEB, #2E2005);
+  --badge-analogy-border: light-dark(#FDE68A, #78350F);
+  --badge-computed-ink: var(--accent-ink);
+  --badge-computed-bg: light-dark(#F0F9FF, #132B3D);
+  --badge-computed-border: light-dark(#BAE6FD, #254F6E);
+  --badge-limit-ink: light-dark(#9F1239, #FDA4AF);
+  --badge-limit-bg: light-dark(#FFF1F2, #350B17);
+  --badge-limit-border: light-dark(#FECDD3, #881337);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --pad: clamp(16px, 2.5vw, 24px);
+}
+[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+
+*, ::before, ::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 108px; }
+body { margin: 0; background: var(--bg); color: var(--ink-secondary); font: .9375rem/1.55 var(--font-sans); overflow-wrap: anywhere; accent-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The bar: at the side of wide screens, on top of narrow ones. There its first row, 52px high, scrolls away unless the keyboard is on its button */
+.skip-link { position: fixed; z-index: 20; top: 8px; left: 12px; padding: 12px 16px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.skip-link:not(:focus) { transform: translateY(-200%); }
+#mxplain-content { position: absolute; outline: 0; }
+body > header { position: sticky; z-index: 10; top: -52px; display: grid; grid-template: "title theme" "nav nav" "read read" / minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 8px 16px 0; border-bottom: 1px solid var(--border); background: var(--surface); font-family: var(--font-mono); }
+.page-title { grid-area: title; overflow: hidden; color: var(--ink); font-size: .875rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.page-title::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; background: var(--accent); }
+#theme-toggle { grid-area: theme; }
+body > header:has(#theme-toggle:focus-visible) { top: 0; }
+#reading-progress { grid-area: read; height: 3px; margin-inline: -16px; background: linear-gradient(var(--accent) 0 0) no-repeat 0 / var(--read, 0%) var(--surface-subtle); }
+nav { grid-area: nav; display: grid; grid-auto-flow: column; gap: 4px; align-items: center; margin: -4px; padding: 4px; overflow-x: auto; overflow-wrap: normal; counter-reset: layer; }
+nav a { padding: 11px 8px; border: 1px solid transparent; border-radius: 6px; color: var(--ink-muted); font-size: .8125rem; font-weight: 500; line-height: 20px; text-align: center; text-decoration: none; counter-increment: layer; }
+nav a::before { content: counter(layer, decimal-leading-zero) " "; }
+
+/* Text */
+h1, h2, h3, h4 { margin: 24px 0 8px; font-size: 1em; font-weight: 600; line-height: 1.35; }
+h1, h2, h3, h4, strong, b, th, summary, label, legend { color: var(--ink); }
+h1 { margin: 0 0 8px; font-size: 1.375rem; letter-spacing: -.015em; text-wrap: balance; }
+h2 { margin: 0 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-size: 1.125rem; letter-spacing: -.015em; }
+p, ul, ol, dl { margin: 0 0 16px; }
+ul, ol { padding-left: 24px; }
+li { margin-bottom: 4px; }
+dd { margin: 0; }
+a { color: var(--accent-ink); }
+code, pre { font-family: var(--font-mono); }
+code { display: inline-block; max-width: 100%; padding: 0 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-subtle); color: var(--ink); font-size: .875em; line-height: 1.4; text-indent: 0; }
+/* Keeps the comma after a long name on its line */
+:is(p, li, dd) > code { max-width: calc(100% - 1ch); }
+pre { margin: 16px 0; padding: 12px 16px; overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-subtle); font-size: .8125rem; line-height: 1.6; }
+pre code { display: inline; padding: 0; border: 0; background: none; font-size: inherit; line-height: inherit; }
+.tabular, .num { font-variant-numeric: tabular-nums; }
+
+/* Page */
+main { width: 100%; max-width: 1120px; margin-inline: auto; padding: 24px clamp(16px, 2.5vw, 32px) 56px; counter-reset: layer; }
+main > header { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+main > header > p { margin: 0; }
+main > header > p:first-child { margin-bottom: 8px; color: var(--ink-muted); font: .75rem/1.5 var(--font-mono); }
+main > section { margin-bottom: 48px; counter-increment: layer; }
+main > section > h2 { padding-left: 28px; text-indent: -28px; }
+main > section > h2::before { content: counter(layer, decimal-leading-zero) / ""; display: inline-block; width: 28px; color: var(--accent); font: 600 .8125rem var(--font-mono); text-indent: 0; }
+main * > :first-child { margin-top: 0; }
+main * > :last-child { margin-bottom: 0; }
+
+/* Surfaces */
+.core-box, .context-tile, .card, .callout-limit, .figure-panel, .table-wrap, details, [data-mxplain="verification"] { margin: 16px 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 2px 4px light-dark(rgb(15 23 42 / .06), rgb(0 0 0 / .14)), 0 10px 24px -6px light-dark(rgb(15 23 42 / .09), rgb(0 0 0 / .16)); }
+.core-box, .card, .callout-limit, [data-mxplain="verification"] { padding: 16px var(--pad); }
+.core-box { border-color: var(--accent); color: var(--ink); font-size: 1.0625rem; }
+.context-strip, .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; margin: 16px 0; }
+.two-col { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.context-strip > *, .two-col > * { min-width: 0; margin: 0; }
+.context-tile { padding: 16px; }
+.context-tile dt { margin-bottom: 4px; color: var(--accent); font: 600 .75rem/1.35 var(--font-mono); }
+details { border-color: var(--border-strong); }
+summary { position: relative; padding: 12px 48px 12px var(--pad); border-radius: 9px; font-weight: 600; line-height: 1.35; list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+" / ""; position: absolute; right: var(--pad); font-family: var(--font-mono); }
+details[open] > summary { border-bottom: 1px solid var(--border); border-radius: 9px 9px 0 0; }
+details[open] > summary::after { content: "−" / ""; }
+.details-body { padding: 16px var(--pad); }
+.steps { padding-left: 36px; list-style: decimal-leading-zero; }
+.steps > li { margin-bottom: 16px; }
+.steps > li::marker { color: var(--accent); font: 600 .8125rem var(--font-mono); }
+
+.badge { display: inline-block; padding: 4px 8px; border: 1px solid; border-radius: 6px; font: 600 .75rem/1.35 var(--font-mono); }
+.badge + h3 { margin-top: 12px; }
+.badge-verified { border-color: var(--badge-verified-border); background: var(--badge-verified-bg); color: var(--badge-verified-ink); }
+.badge-analogy { border-color: var(--badge-analogy-border); background: var(--badge-analogy-bg); color: var(--badge-analogy-ink); }
+.badge-computed { border-color: var(--badge-computed-border); background: var(--badge-computed-bg); color: var(--badge-computed-ink); }
+.badge-limit, .callout-limit, .callout-limit h3 { border-color: var(--badge-limit-border); background: var(--badge-limit-bg); color: var(--badge-limit-ink); }
+
+/* A shade on the right edge until the last column is reached: phones show no scrollbar */
+.table-wrap { overflow-x: auto; background: linear-gradient(90deg, transparent, var(--surface) 24px) 100% / 48px 100% no-repeat local, linear-gradient(270deg, rgb(100 116 139 / .35), transparent) 100% / 16px 100% no-repeat var(--surface); }
+table { width: 100%; border-collapse: collapse; overflow-wrap: normal; text-align: left; }
+th, td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+tr:last-child > * { border-bottom: 0; }
+th { font-weight: 600; }
+th[scope="col"] { border-bottom: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink-muted); font: 600 .8125rem/1.35 var(--font-mono); }
+.num { text-align: right; }
+
+/* Figures */
+.figure-panel { overflow: hidden; }
+.figure-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 8px var(--pad); border-bottom: 1px solid var(--border); background: var(--surface-subtle); }
+.figure-title { margin: 0; }
+.figure-body { padding: 16px var(--pad); overflow-x: auto; }
+.controls-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin: 16px 0; }
+.controls-row :is(label, legend) { font-weight: 600; }
+.controls-row :is(input, select) { width: 100%; max-width: 320px; height: 44px; margin: 0; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--ink); font: 1rem var(--font-sans); }
+.controls-row :is([type="checkbox"], [type="radio"]) { width: 20px; margin-right: 8px; vertical-align: middle; }
+/* A label around its field, a box around both, or the two side by side in the row: the label is always above */
+.controls-row > :has(> input, > select) { flex: 1 1 200px; max-width: 320px; }
+.controls-row > label:has(+ :is(select, input:not([type="checkbox"], [type="radio"]))) { flex: 1 0 100%; margin-bottom: -12px; }
+fieldset, legend { min-width: 0; padding: 0; border: 0; }
+button, .btn { min-width: 44px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--ink); font: 500 .8125rem/1.35 var(--font-mono); cursor: pointer; }
+[aria-pressed="true"], [aria-current="location"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-ink); }
+:disabled { opacity: .6; cursor: not-allowed; }
+/* The box takes 16px more than the text at both sides: the last label of an axis has room, and a canvas of 320 units fits a phone of 360 pixels, one of 340 a phone of 390 */
+.svg-wrap { margin: 16px -16px; padding-inline: 3px; overflow-x: auto; outline-offset: -2px; }
+:is(.svg-wrap, .figure-body) > svg { display: block; width: 100%; max-width: 476px; height: auto; margin-inline: auto; overflow: visible; }
+.svg-wrap > svg { width: calc(100% - 26px); }
+:is(.svg-wrap, .figure-body) > svg:not([fill]) { fill: currentColor; }
+img, canvas, video { max-width: 100%; height: auto; }
+
+@media (hover: hover) {
+  :is(button, .btn, nav a):not([aria-pressed="true"], [aria-current="location"], :disabled):hover { border-color: var(--accent); background: var(--surface-subtle); }
+  summary:hover { background: var(--surface-subtle); }
+}
+@media screen and (min-width: 821px) {
+  html { scroll-padding-top: 24px; }
+  body { display: grid; grid-template-columns: clamp(208px, 19vw, 252px) minmax(0, 1fr); }
+  body > header { top: 0; height: 100dvh; grid-template: "title" "read" "nav" "theme" 1fr / minmax(0, 1fr); gap: 16px; align-items: start; padding: 20px 12px; overflow-y: auto; border-right: 1px solid var(--border); border-bottom: 0; }
+  .page-title { padding: 0 8px 12px; border-bottom: 1px solid var(--border); white-space: normal; }
+  #reading-progress { margin: 0 8px; }
+  nav { grid-auto-flow: row; }
+  nav a { text-align: left; }
+  #theme-toggle { align-self: end; }
+  main { padding-top: 32px; }
+}
+@media (scripting: none) {
+  #theme-toggle, #reading-progress { display: none; }
+}
+/* The native track of a slider is too pale to see */
+@media (forced-colors: none) {
+  .controls-row [type="range"] { appearance: none; padding: 0; border: 0; background: linear-gradient(var(--border-strong) 0 0) center / 100% 4px no-repeat; }
+  .controls-row ::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); }
+  .controls-row ::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--accent); }
+}
+@media (forced-colors: active) {
+  [aria-pressed="true"], [aria-current="location"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  main *, main ::before, main ::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+@media print {
+  :root { color-scheme: light; }
+  body { background: none; }
+  .skip-link, body > header, [type="range"] { display: none; }
+  main { max-width: none; padding: 0; }
+  * { box-shadow: none !important; }
+  /* Paper does not scroll: code wraps, drawings shrink, and for a wide table the browser scales the page */
+  pre { white-space: pre-wrap; }
+  svg { min-width: 0 !important; }
+  .table-wrap { overflow: visible; }
+  details::details-content { content-visibility: visible; }
+  .card, .callout-limit, .context-tile, svg, tr, li { break-inside: avoid; }
+  h2, h3, summary, .figure-header, tr:first-child { break-after: avoid; }
+}
+}
+</style>
+<script>
+try { const theme = localStorage.getItem('mxplain-theme'); if (theme) document.documentElement.dataset.theme = theme; } catch {}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#mxplain-content">{{SKIP_LABEL}}</a>
+<header>
+<div class="page-title">{{TITLE}}</div>
+<div id="reading-progress" aria-hidden="true"></div>
+<nav aria-label="{{NAV_LABEL}}">
+{{NAV_LINKS}}
+</nav>
+<button type="button" id="theme-toggle" aria-pressed="false">{{THEME_LABEL}}</button>
+</header>
+<div id="mxplain-content" tabindex="-1"></div>
+{{CONTENT}}
+<script>
+(() => {
+  const root = document.documentElement;
+  const button = document.getElementById('theme-toggle');
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (root.dataset.theme || (system.matches ? 'dark' : 'light')) === 'dark';
+  const showTheme = () => button.setAttribute('aria-pressed', isDark());
+  button.addEventListener('click', () => {
+    root.dataset.theme = isDark() ? 'light' : 'dark';
+    try { localStorage.setItem('mxplain-theme', root.dataset.theme); } catch {}
+    showTheme();
+  });
+  system.addEventListener('change', showTheme);
+  showTheme();
+
+  // A drawing is shown between 1 and 1.4 times its canvas, so its labels stay readable.
+  for (const svg of document.querySelectorAll('.svg-wrap > svg, .figure-body > svg')) {
+    const canvas = parseFloat(getComputedStyle(svg).minWidth) || svg.viewBox.baseVal.width;
+    if (canvas) Object.assign(svg.style, { minWidth: canvas + 'px', maxWidth: canvas * 1.4 + 'px' });
+  }
+
+  // A box that scrolls sideways is reached with the keyboard in every browser, and only while it scrolls.
+  const scrolling = new ResizeObserver(boxes => boxes.forEach(({ target }) => {
+    if (target.scrollWidth > target.clientWidth) target.tabIndex = 0;
+    else target.removeAttribute('tabindex');
+  }));
+  document.querySelectorAll('pre, .table-wrap, .svg-wrap').forEach(box => scrolling.observe(box));
+
+  const bar = document.getElementById('reading-progress');
+  const links = [...document.querySelectorAll('body > header nav a')];
+  const layers = links.map(link => document.getElementById(link.getAttribute('href').slice(1)));
+  function showPlace() {
+    const end = root.scrollHeight - innerHeight;
+    const reached = layers.filter(layer => layer.getBoundingClientRect().top < 160);
+    const current = end > 0 && scrollY > end - 2 ? layers.at(-1) : reached.at(-1) || layers[0];
+    bar.style.setProperty('--read', (end > 0 ? scrollY / end * 100 : 100) + '%');
+    links.forEach((link, i) => layers[i] === current ? link.setAttribute('aria-current', 'location') : link.removeAttribute('aria-current'));
+  }
+  addEventListener('scroll', showPlace, { passive: true });
+  addEventListener('resize', showPlace);
+  showPlace();
+})();
+</script>
+</body>
+</html>

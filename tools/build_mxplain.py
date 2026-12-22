@@ -1,4 +1,4 @@
-"""Rebuild an MXplain .mp, including its workflow policy and offline player tools."""
+"""Rebuild an MXplain .mp, including its workflow policy."""
 
 from __future__ import annotations
 
@@ -16,8 +16,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MUKADE_REVISION = "da9a3364ee2f5169f04e7e2c20011b1fa0adb786"
-DEFAULT_OPERATION = "Rebuild MXplain with audit and player tools"
-PLAYER_TOOLS = ("validate_explainer.py", "embed_visualize.py", "check_visualize.py", "visualize_venturi.mjs")
+DEFAULT_OPERATION = "Rebuild MXplain with its audit policy"
 
 
 def sha256(path: Path) -> str:
@@ -53,10 +52,6 @@ def stage_mxplain(work: Path, factory: Path) -> None:
     subprocess.run(["git", "apply", str(ROOT / "tools" / "mukade-mxplain.patch")], cwd=work, check=True)
     shutil.copyfile(ROOT / "tools" / "mxplain_workflow.py", runtime / "mxplain_workflow.py")
     shutil.copyfile(factory / "LICENSE", runtime / "MUKADE-LICENSE")
-    assets = work / "capabilities" / "assets"
-    assets.mkdir(parents=True, exist_ok=True)
-    for name in PLAYER_TOOLS:
-        shutil.copyfile(ROOT / "skills" / "mxplain" / "scripts" / name, assets / name)
 
 
 def save_candidate(candidate: Path, output: Path, extension_before: bytes | None) -> None:
