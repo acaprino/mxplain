@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest import mock
@@ -291,6 +291,37 @@ class CommandLineTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertIn("PASS", result.stdout)
                     self.assertTrue(path.read_text(encoding="utf-8").startswith("<!DOCTYPE html>"))
+
+    @unittest.skipUnless(build_page.validate_explainer.find_browser(), "needs Chrome, Edge or Chromium")
+    def test_the_shell_serves_the_scripts_of_a_page(self):
+        # The page checks itself: a script error fails the validator.
+        script = """
+        const drawn = document.getElementById('pool-b').ownerSVGElement;
+        if (drawn.style.maxWidth !== '448px') throw new Error('drawing measured before it has its size');
+        for (const part of [drawn, document.querySelector('.controls-row')]) {
+          part.toggleAttribute('hidden', true);
+          if (part.getClientRects().length) throw new Error('hidden, and still there');
+          part.toggleAttribute('hidden', false);
+        }
+        document.getElementById('pool-r').addEventListener('input', event => {
+          document.getElementById('again').innerHTML =
+            `<svg viewBox="0 0 300 40" role="img" aria-label="n"><text y="20">${event.target.value}</text></svg>`;
+          setTimeout(() => {
+            const drawing = document.querySelector('#again svg').style, pen = document.createElement('canvas').getContext('2d');
+            if (drawing.minWidth !== '300px' || drawing.maxWidth !== '420px') throw new Error('drawing without its size');
+            pen.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+            if (pen.fillStyle === '#000000') throw new Error('no colour for a canvas');
+          });
+        });
+        """
+        content = CONTENT.replace("</script>", script + "</script>").replace("</main>", '<div class="svg-wrap" id="again"></div></main>')
+        for name, page in ("left to right", content), ("right to left", content.replace('lang="it"', 'lang="ar" dir="rtl"')):
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "page.html"
+                path.write_text(page, encoding="utf-8")
+                with redirect_stdout(io.StringIO()) as printed:
+                    code = build_page.main([str(path)])
+                self.assertEqual(code, 0, printed.getvalue())
 
 
 if __name__ == "__main__":

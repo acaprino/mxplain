@@ -107,7 +107,7 @@ PROBE = r"""(() => {
 
   const errors = [], broken = [], used = [];
   // Dead controls and endless animations cost real time, of which there is only so much.
-  let overflow = null, cut = null, current = null, acted = false, still = false, patience = 300;
+  let overflow = null, cut = null, current = null, acted = false, patience = 300;
   const tidy = text => text.replace(/\s+/g, ' ').trim().slice(0, 60);
   const fail = (error, line) => {
     const text = String(error).slice(0, 500);
@@ -142,8 +142,10 @@ PROBE = r"""(() => {
     if (event.destination.sameDocument || event.navigationType === 'reload') acted = true;
   });
 
-  // Virtual time hardly draws, so animation frames become timers.
-  window.requestAnimationFrame = draw => setTimeout(() => draw(performance.now()), 16);
+  // Virtual time hardly draws, so animation frames become timers. A page that never stops drawing gets fewer of
+  // them after a while: its clock runs on, its work does not.
+  let frames = 0;
+  window.requestAnimationFrame = draw => setTimeout(() => draw(performance.now()), ++frames > 300 ? 500 : 16);
   window.cancelAnimationFrame = clearTimeout;
   const sleep = ms => new Promise(done => setTimeout(done, ms));
   // A view transition would wait for the browser to draw until it fails.
@@ -155,11 +157,13 @@ PROBE = r"""(() => {
   }
   // Transitions, observers and workers follow the frames the browser draws, not the timers.
   async function realFrames() {
-    for (let i = 0; i < 3 && patience > 0 && !still; i++, patience--) {
+    for (let i = 0; i < 3 && patience > 0; i++, patience--) {
       await new Promise(done => { drawn = done; send('draw'); });
+      for (const animation of document.getAnimations()) {
+        try { if (animation.playState === 'running') animation.finish(); } catch { /* An endless one refuses. */ }
+      }
       await sleep(500);
     }
-    still = true;
   }
   // Otherwise a WebGL canvas is empty again when its pixels are compared.
   const { getContext } = HTMLCanvasElement.prototype;
@@ -185,9 +189,9 @@ PROBE = r"""(() => {
       || describe(control);
   }
 
-  // What a reader can see outside the control.
+  // What a reader can see outside the control, and the words of a button, because Pause may become Resume.
   function look(control) {
-    const seen = [];
+    const seen = [control.matches('button') && control.textContent];
     for (const element of document.querySelectorAll('*')) {
       if (control.contains(element)) continue;
       seen.push(element.tagName, visible(element));
@@ -256,8 +260,28 @@ PROBE = r"""(() => {
     return record;
   }
 
-  const shownLabels = () => [...document.querySelectorAll('svg text:not(defs *, symbol *)')]
+  const labels = () => [...document.querySelectorAll('svg text:not(defs *, symbol *)')]
     .filter(text => text.textContent.trim() && text.getBoundingClientRect().width && visible(text));
+
+  // Whether the box around a drawing, or else the page, cuts this label. What can be scrolled into view is not cut.
+  function isCut(text) {
+    const page = document.documentElement;
+    let box = text.ownerSVGElement;
+    while (box !== page && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+    let { left, top, right, bottom } = box.getBoundingClientRect();
+    if (box === page || /auto|scroll/.test(getComputedStyle(box).overflowX)) {
+      if (box !== page) { left -= box.scrollLeft; top -= box.scrollTop; }
+      right = Math.max(right, left + box.scrollWidth);
+      bottom = Math.max(bottom, top + box.scrollHeight);
+    }
+    const { x, y, width, height } = text.getBBox(), { a, b, c, d, e, f } = text.getScreenCTM();
+    // A line is taller than its letters.
+    return [x, x + width].some(u => [y + height / 4, y + height * 3 / 4].some(v => {
+      const across = a * u + c * v + e, down = b * u + d * v + f;
+      return across < left - 1 || across > right + 1 || down < top - 1 || down > bottom + 1;
+    }));
+  }
+
   const extraWidth = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
 
   // The innermost element that is too wide with everything around it hidden.
@@ -287,43 +311,25 @@ PROBE = r"""(() => {
     return found.closest('table') || found;
   }
 
-  // How many pixels of a label fall outside the box that cuts it. The box of a line is taller than its letters.
-  function outside(text) {
-    const label = text.getBoundingClientRect(), air = label.height / 4;
-    for (let box = text.ownerSVGElement; box && box !== document.body; box = box.parentElement) {
-      if (getComputedStyle(box).overflowX === 'visible') continue;
-      const edge = box.getBoundingClientRect(), left = edge.left - box.scrollLeft;
-      return Math.max(
-        left - label.left, label.right - Math.max(edge.right, left + box.scrollWidth),
-        edge.top - label.top - air, label.bottom - edge.bottom - air,
-      );
-    }
-    return 0;
-  }
-
   async function inspect() {
     // Something may be sliding in, which is over in a moment.
     if (!overflow && extraWidth() > 1) await realFrames();
     const extra = extraWidth();
-    if (!cut) {
-      const text = shownLabels().find(label => outside(label) > 1);
-      if (text) cut = { words: tidy(text.textContent), control: current };
-    }
     if (!overflow && extra > 1) overflow = { pixels: extra, element: describe(tooWide()), control: current };
+    const label = !cut && labels().find(isCut);
+    if (label) cut = { words: tidy(label.textContent), control: current };
     for (const [word] of document.body.innerText.matchAll(/\b(?:NaN|undefined|Infinity)\b/g)) {
       if (!broken.some(known => known.word === word)) broken.push({ word, control: current });
     }
   }
 
-  async function operate(record) {
+  async function operate(record, wait) {
     const { control } = record;
-    // What the control before this one has started must not count for this one.
-    if (!record.changed) await realFrames();
     let before = look(control);
     for (const act of actions(record)) {
-      if (!control.isConnected) return;
+      if (!control.isConnected) break;
       current = record.name;
-      acted = still = false;
+      acted = false;
       record.acts++;
       act();
       if (await changed(control, before)) {
@@ -332,10 +338,11 @@ PROBE = r"""(() => {
       }
       await inspect();
     }
-    if (!record.changed) {
-      await realFrames();
-      record.changed = look(control) !== before;
-    }
+    if (!wait) return;
+    // What comes late belongs to this control, not to the next one.
+    await realFrames();
+    if (look(control) !== before) record.changed = true;
+    await inspect();
   }
 
   addEventListener('load', async () => {
@@ -343,12 +350,12 @@ PROBE = r"""(() => {
       document.documentElement.style.scrollBehavior = 'auto';
       await realFrames();
       await settled(document.head);
-      const labels = shownLabels().map(text => {
+      const sizes = labels().map(text => {
         const { a, b, c, d } = text.getScreenCTM();
-        const sizes = [text, ...text.querySelectorAll('*')]
+        const units = [text, ...text.querySelectorAll('*')]
           .filter(part => [...part.childNodes].some(node => node.nodeType === 3 && node.nodeValue.trim()))
           .map(part => parseFloat(getComputedStyle(part).fontSize));
-        return [Math.min(Math.hypot(a, b), Math.hypot(c, d)) * Math.max(...sizes), tidy(text.textContent)];
+        return [Math.min(Math.hypot(a, b), Math.hypot(c, d)) * Math.max(...units), tidy(text.textContent)];
       });
       const first = Math.min(...controls().map(control => control.getBoundingClientRect().bottom + window.scrollY));
       await inspect();
@@ -356,6 +363,7 @@ PROBE = r"""(() => {
         details.name = '';
         details.open = true;
       }
+      await realFrames();
       await settled(document.head);
       await inspect();
       for (const round of [1, 2]) {
@@ -364,16 +372,16 @@ PROBE = r"""(() => {
           .find(record => !done.has(record));
         for (let record; done.size < 200 && (record = next());) {
           done.add(record);
-          await operate(record);
+          await operate(record, round === 1 || used.some(({ changed }) => !changed));
           // A Back or Reset button works only after another control has moved something.
           if (round === 1 || !record.changed) continue;
           for (const silent of used) {
-            if (!silent.changed && patience > 0 && controls().includes(silent.control)) await operate(silent);
+            if (!silent.changed && patience-- > 0 && controls().includes(silent.control)) await operate(silent, false);
           }
         }
       }
       send({
-        errors, broken, overflow, cut, labels, first,
+        errors, broken, overflow, cut, sizes, first,
         controls: used.filter(({ acts }) => acts).map(({ name, changed }) => [name, changed]),
       });
     } catch (error) {
@@ -914,7 +922,7 @@ def validate_html(html_text: str, *, check_js: bool = True) -> dict[str, Any]:
     if placeholders:
         errors.append(f"Unresolved placeholder or unverified marker found: {', '.join(placeholders)}")
 
-    # 3. Required 3-layer Feynman structure, Context orientation & Verification Ledger
+    # 3. The three layers, the context block and the verification block
     for req in REQUIRED_LAYERS:
         if req not in parser.layers:
             errors.append(f"Missing required explainer layer: data-layer='{req}'.")
@@ -1157,7 +1165,7 @@ def _page_findings(
             "let it wrap or shrink, or scroll in a container of its own (.table-wrap, .svg-wrap)."
         )
 
-    labels = sorted((round(float(size), 1), _plain(words)) for size, words in phone["labels"])
+    labels = sorted((round(float(size), 1), _plain(words)) for size, words in phone["sizes"])
     small = [size for size, _ in labels if size < MIN_LABEL_PIXELS]
     if small:
         warnings.append(
@@ -1170,7 +1178,7 @@ def _page_findings(
     if cut:
         warnings.append(
             f"The SVG label '{_plain(cut['words'])}' is cut at the edge of its drawing {when(cut['control'])}: "
-            "move it inwards, or enlarge the canvas."
+            "move it inwards or enlarge the canvas (viewBox)."
         )
 
     first = None if desktop["first"] is None else round(desktop["first"])
@@ -1203,6 +1211,7 @@ def _page_findings(
         "svg_labels": len(labels),
         "svg_labels_under_11": len(small),
         "smallest_svg_label": labels[0][0] if labels else None,
+        "cut_svg_label": _plain(cut["words"]) if cut else None,
         "first_control_bottom": first,
         "controls_used": len(works),
         "controls_without_effect": silent,

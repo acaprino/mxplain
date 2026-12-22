@@ -49,7 +49,7 @@ Save it as UTF-8 with its final name. It starts with `<title>`, then `<main>`, t
 <script>/* one function for each figure */</script>
 ```
 
-- The labels on `<main>` are words of the page: write them in its language.
+- The labels on `<main>` are words of the page: write them in its language. A language written from right to left also needs `dir="rtl"` there.
 - Keep `data-nav` to one or two short words. On a phone the three names share one row.
 - Do not write section numbers, step numbers or the sign of a disclosure: the shell adds them. A second group of steps continues with `<ol class="steps" start="4">`.
 - A figure can have its own `<style>` inside `<main>`. Start each selector with the id of the figure. These rules win over the shell.

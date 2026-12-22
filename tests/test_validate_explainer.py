@@ -427,6 +427,8 @@ class BrowserRunTests(unittest.TestCase):
             <button type="button" id="next">Next</button>
             <p id="out"></p>
             <div style="overflow-x: auto"><p style="width: 900px">A timeline scrolls in its own box</p></div>
+            <style>@keyframes run { to { transform: translateX(900px) } } #ball { animation: run 2s forwards paused }</style>
+            <p id="ball">It waits for its button</p>
             """,
             script="""
             let step = 0;
@@ -522,6 +524,17 @@ class BrowserRunTests(unittest.TestCase):
         self.assertIn("'Load'", errors[0])
         self.assertIn('<div id="bar">', errors[0])
 
+    def test_waits_until_something_has_slid_in(self):
+        result = self.check(page_with(
+            controls="""
+            <style>@keyframes in { from { transform: translateX(900px) } } .in { animation: in 60s }</style>
+            <p class="in">At the start</p> <details><summary>More</summary><p class="in">When it opens</p></details>
+            <button type="button" id="go">Go</button> <p id="card">On request</p>
+            """,
+            script="$('go').addEventListener('click', () => $('card').classList.toggle('in'));",
+        ))
+        self.assertEqual((result["errors"], result["warnings"]), ([], []))
+
     def test_counts_the_svg_labels_too_small_on_a_phone(self):
         result = self.check(page_with(
             controls='<button type="button" id="go">Go</button><p id="out"></p>',
@@ -538,6 +551,48 @@ class BrowserRunTests(unittest.TestCase):
         self.assertIn("'Vecteur requête'", result["warnings"][0])
         self.assertEqual(result["stats"]["browser"]["svg_labels_under_11"], 2)
 
+    def test_names_a_label_cut_at_the_edge_of_its_drawing(self):
+        def drawing(label: str, svg: str = "", around: str = "") -> str:
+            return (
+                f'<div style="{around}"><svg viewBox="0 0 320 60" style="width: 320px; {svg}" role="img" aria-label="Axis">'
+                f'<g font-size="12"><text x="150" y="12">10 s</text>{label}</g></svg></div>'
+            )
+
+        room = "width: 320px; padding: 0 24px; overflow-x: auto"
+        for name, label, svg, around, when in (
+            ("20 s", '<text x="312" y="12">20 s</text>', "", "", "when the page opens"),
+            ("Low", '<text id="moves" x="150" y="50">Low</text>', "", "", "after using 'Go'"),
+            ("Left of the room", '<text x="-40" y="12">Left of the room</text>', "overflow: visible", room, "when the page opens"),
+            ("Off the phone", '<text x="340" y="12">Off the phone</text>', "overflow: visible", "", "when the page opens"),
+        ):
+            with self.subTest(name=name):
+                result = self.check(page_with(
+                    controls='<button type="button" id="go">Go</button><p id="out"></p>',
+                    script="""
+                    $('go').addEventListener('click', () => { $('out').append('went '); $('moves')?.setAttribute('y', 70); });
+                    """,
+                    svg_block=drawing(label, svg, around),
+                ))
+                self.assertEqual(result["errors"], [])
+                self.assertEqual(len(result["warnings"]), 1, result["warnings"])
+                self.assertIn(f"'{name}' is cut at the edge of its drawing {when}", result["warnings"][0])
+                self.assertEqual(result["stats"]["browser"]["cut_svg_label"], name)
+
+        fine = "".join((
+            drawing('<text x="320" y="58" text-anchor="end">20 s</text><text y="9">0 s</text>'),
+            drawing('<text transform="translate(9 55) rotate(-90)">Wait</text>'),
+            drawing('<text x="312" y="12">20 s</text>', "overflow: visible", room),
+            '<div id="wide" style="overflow-x: auto"><svg viewBox="0 0 900 40" style="width: 900px; overflow: visible" role="img" aria-label="Line">'
+            '<text y="20" font-size="12">First</text><text x="860" y="20" font-size="12">Last</text></svg></div>',
+        ))
+        result = self.check(page_with(
+            controls='<button type="button" id="go">Go</button><p id="out"></p>',
+            script="$('go').addEventListener('click', () => $('out').append('went ')); $('wide').scrollLeft = 300;",
+            svg_block=fine,
+        ))
+        self.assertEqual((result["errors"], result["warnings"]), ([], []))
+        self.assertIsNone(result["stats"]["browser"]["cut_svg_label"])
+
     def test_compares_the_sizes_it_shows(self):
         result = self.check(page_with(
             controls='<button type="button" id="go">Go</button><p id="out"></p>',
@@ -551,30 +606,24 @@ class BrowserRunTests(unittest.TestCase):
         measures = result["stats"]["browser"]
         self.assertEqual((measures["first_control_bottom"], measures["smallest_svg_label"]), (900, 11.0))
 
-    def test_names_the_label_that_its_drawing_cuts(self):
-        def warnings(labels: str, around: str = "", drawing: str = "") -> list[str]:
-            return self.check(page_with(
-                controls='<button type="button" id="go">Go</button><p id="out"></p>',
-                script="""
-                $('go').addEventListener('click', () => {
-                  $('out').append('went ');
-                  document.querySelector('[data-to]')?.setAttribute('x', 312);
-                });
-                """,
-                svg_block=f'<div style="{around}"><svg viewBox="0 0 320 60" style="width: 320px; {drawing}" role="img" '
-                          f'aria-label="Axis" font-size="12"><text y="12">0 s</text>{labels}</svg></div>',
-            ))["warnings"]
-
-        found = warnings('<text x="312" y="12">20 s</text>')
-        self.assertEqual(len(found), 1, found)
-        self.assertIn("The SVG label '20 s' is cut at the edge of its drawing when the page opens", found[0])
-        self.assertIn("'20 s' is cut at the edge of its drawing after using 'Go'", warnings('<text data-to x="99" y="12">20 s</text>')[0])
-        self.assertIn("'low'", warnings('<text x="99" y="64">low</text>')[0])
-        self.assertEqual(warnings('<text x="320" y="58" text-anchor="end">20 s</text>'), [])
-        # Outside the canvas, but in the room that the box around it leaves.
-        room = "width: 320px; padding-inline: 24px; overflow-x: auto"
-        self.assertEqual(warnings('<text x="312" y="12">20 s</text>', room, "overflow: visible"), [])
-        self.assertIn("'left'", warnings('<text x="-40" y="12">left</text>', room, "overflow: visible")[0])
+    def test_a_page_that_never_stops_drawing_gets_few_frames(self):
+        report = self.check(page_with(
+            controls='<label>Rate <input type="range" id="rate" min="1" max="9" value="3"></label>'
+                     '<button type="button" id="pause">Pause</button><p id="out"></p>',
+            script="""
+            let frames = 0, level = 0, paused = false;
+            (function draw() {
+              if (++frames > 2000) throw new Error('worn out');
+              if (!paused) $('out').textContent = level = (level + Number($('rate').value)) % 1000;
+              requestAnimationFrame(draw);
+            })();
+            $('pause').addEventListener('click', () => {
+              paused = !paused;
+              $('pause').textContent = paused ? 'Resume' : 'Pause';
+            });
+            """,
+        ))
+        self.assertEqual((report["errors"], report["warnings"]), ([], []))
 
     def test_warns_when_the_first_control_is_below_the_first_screen(self):
         result = self.check(page_with(
@@ -607,7 +656,7 @@ class BrowserRunTests(unittest.TestCase):
                      '<p id="out"></p>',
             script="""
             $('play').addEventListener('click', () => $('out').append('played '));
-            $('shuffle').addEventListener('click', () => { $('shuffle').textContent += '.'; });
+            $('shuffle').addEventListener('click', () => { $('shuffle').ariaPressed = 'true'; });
             $('depth').addEventListener('input', () => { $('out').textContent = $('out').textContent; });
             """,
         ))
@@ -702,54 +751,102 @@ class BrowserRunTests(unittest.TestCase):
         self.assertEqual((result["errors"], result["warnings"]), ([], []))
 
     def test_tells_every_kind_of_effect_from_a_dead_control(self):
-        names = ("Later", "Animate", "Paint", "Surface", "Fill", "Jump", "Morph", "Count", "Grow", "Slide", "Fade", "Dead")
-        result = self.check(page_with(
-            controls=f"""
-            <style>#fade.on ~ #veil {{ opacity: 0.5 }} #veil {{ transition: opacity 0.3s }}</style>
-            <button type="button" popovertarget="hint">Hint</button> <div id="hint" popover>A definition</div>
-            {"".join(f'<button type="button" id="{name.lower()}">{name}</button> ' for name in names)}
-            <div id="veil">.</div> <div id="bar" style="width: 10px; transition: width 1s">.</div>
-            <p id="out"></p> <p id="place"></p> <input id="field" aria-label="Total" disabled>
-            <canvas id="flat" width="40" height="40"></canvas> <canvas id="deep" width="40" height="40"></canvas>
-            <div id="box" style="height: 60px; overflow-y: auto"><p style="height: 900px">Start</p><p id="end">End</p></div>
-            """,
-            script="""
-            let count = 0;
-            const on = (id, act) => $(id).addEventListener('click', act), write = () => $('out').append('x ');
-            const flat = $('flat').getContext('2d'), deep = $('deep').getContext('webgl');
-            on('later', () => setTimeout(write, 700));
-            on('animate', () => { let frames = 0; const run = () => ++frames < 30 ? requestAnimationFrame(run) : write(); run(); });
-            on('paint', () => { flat.fillStyle = `rgb(${++count * 9}, 0, 0)`; flat.fillRect(0, 0, 40, 40); });
-            on('surface', () => { deep.clearColor(++count % 9 / 9, 0, 0, 1); deep.clear(deep.COLOR_BUFFER_BIT); });
-            on('fill', () => { $('field').value = ++count; });
-            on('jump', () => { $('box').scrollTop = 0; $('end').scrollIntoView({ behavior: 'smooth' }); });
-            on('morph', () => document.startViewTransition(write));
-            on('count', () => { for (let i = 1; i < 30; i++) setTimeout(write, i * 100); });
-            on('grow', () => { $('bar').style.width = `${++count % 9 * 10}px`; });
-            on('slide', () => $('out').animate({ translate: ['0', '40px'] }, 400));
-            on('fade', () => $('fade').classList.toggle('on'));
-            $('veil').addEventListener('transitionend', write);
-            $('box').addEventListener('scroll', () => { $('place').textContent = Math.round($('box').scrollTop); });
-            """,
-        ).replace("</title>", f'</title><meta http-equiv="Content-Security-Policy" content="{validate_explainer.EMBEDDED_PLAYER_CSP}">'))
-        self.assertEqual(result["errors"], [])
-        self.assertEqual(result["stats"]["browser"]["controls_without_effect"], ["Dead"])
+        # A late effect must not count for the dead control after it. The rest of the page forbids every request.
+        for group in (
+            ("Later", "Dead 1", "Animate", "Dead 2", "Paint", "Dead 3", "Fill", "Dead 4", "Flash", "Dead 5"),
+            ("Fade", "Dead 1", "Swell", "Dead 2", "Surface", "Dead 3", "Slide", "Dead 4", "Show", "Dead 5"),
+            ("Dead 1", "Jump", "Dead 2", "Top", "Dead 3", "Morph", "Count", "Dead 4", "Grow", "Dead 5"),
+        ):
+            page = page_with(
+                controls=f"""
+                <style>
+                  html {{ scroll-behavior: smooth }} #veil {{ transition: opacity 999s }} #bar {{ transition: width 1s }}
+                  #fade.on ~ #veil {{ opacity: 0.5 }} #swell.on ~ #list {{ padding: 9px }} #surface.on ~ #frame {{ padding: 9px }}
+                </style>
+                {"".join(f'<button type="button" id="{name.lower()}">{name}</button> ' for name in group)}
+                <div id="veil">.</div> <div id="list">.</div> <div id="bar" style="width: 10px">.</div> <div id="hint" popover>.</div>
+                <details><summary>More</summary><div id="inside">.</div></details>
+                <p id="out"></p> <p id="place"></p> <p id="note"></p> <input id="field" aria-label="Total" disabled>
+                <canvas id="flat" width="40" height="40"></canvas>
+                <div id="frame"><canvas id="deep" width="40" height="40"></canvas></div>
+                <div id="box" style="height: 60px; overflow-y: auto"><p style="height: 900px">Start</p><p id="end">End</p></div>
+                """,
+                script="""
+                let count = 0;
+                const write = () => $('out').append('x ');
+                const flat = $('flat').getContext('2d'), deep = $('deep').getContext('webgl');
+                const acts = {
+                  later: () => setTimeout(write, 700),
+                  animate: () => { let frames = 0; const run = () => ++frames < 30 ? requestAnimationFrame(run) : write(); run(); },
+                  paint: () => { flat.fillStyle = `rgb(${++count * 9}, 0, 0)`; flat.fillRect(0, 0, 40, 40); },
+                  fill: () => { $('field').value = ++count; },
+                  flash: () => { $('note').textContent = 'Saved'; setTimeout(() => { $('note').textContent = ''; }, 250); },
+                  fade: () => {}, swell: () => {}, surface: () => {},
+                  slide: () => $('out').animate({ translate: ['0', '40px'] }, 400),
+                  show: () => $('hint').togglePopover(),
+                  jump: () => { $('box').scrollTop = 0; $('end').scrollIntoView({ behavior: 'smooth' }); },
+                  top: () => scrollTo(0, ++count % 2 * 400),
+                  morph: () => document.startViewTransition(write),
+                  count: () => { for (let i = 1; i < 30; i++) setTimeout(write, i * 100); },
+                  grow: () => { $('bar').style.width = `${++count % 9 * 10}px`; },
+                };
+                for (const id in acts) $(id)?.addEventListener('click', () => { $(id).classList.toggle('on'); acts[id](); });
+                for (const id of ['veil', 'bar']) $(id).addEventListener('transitionend', write);
+                for (const id of ['list', 'inside']) new ResizeObserver(() => setTimeout(write, 400)).observe($(id));
+                new ResizeObserver(() => {
+                  deep.clearColor(++count % 9 / 9, 0, 0, 1);
+                  deep.clear(deep.COLOR_BUFFER_BIT);
+                }).observe($('frame'));
+                addEventListener('scroll', () => { $('place').textContent = `${$('box').scrollTop} ${scrollY}`; }, true);
+                """,
+            )
+            policy = f'<meta http-equiv="Content-Security-Policy" content="{validate_explainer.EMBEDDED_PLAYER_CSP}">'
+            with self.subTest(group=group):
+                result = self.check(page.replace("</title>", f"</title>{policy}"))
+                self.assertEqual(result["errors"], [])
+                self.assertEqual(result["stats"]["browser"]["controls_without_effect"], [name for name in group if "Dead" in name])
 
     def test_warns_about_broken_values_that_appear_with_use(self):
         result = self.check(page_with(
             tldr_p="In C, reading past the end of an array is undefined behaviour.",
-            controls='<label>Total <input id="total" type="range" min="0" max="10" value="5"></label>',
+            controls="""
+            <style>#zoom.on ~ #panel { padding: 9px }</style>
+            <label>Total <input id="total" type="range" min="0" max="10" value="5"></label>
+            <button type="button" id="zoom">Zoom</button> <button type="button" id="next">Next</button>
+            <div id="panel">.</div> <p id="size"></p> <p id="step">Step </p>
+            """,
             svg_block='<svg viewBox="0 0 320 40" style="width: 320px" role="img" aria-label="Share"><text id="out" y="20"></text></svg>',
             script="""
+            let timer;
             const draw = () => { $('out').textContent = `Share: ${0 / $('total').value} ${undefined}`; };
-            $('total').addEventListener('input', draw);
+            $('total').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(draw, 250); });
+            $('zoom').addEventListener('click', () => $('zoom').classList.add('on'));
+            new ResizeObserver(() => { if ($('zoom').className) $('size').textContent = 1 / 0; }).observe($('panel'));
+            $('next').addEventListener('click', () => $('step').append('on '));
             draw();
             """,
         ))
         self.assertEqual(result["errors"], [])
-        self.assertEqual(len(result["warnings"]), 1, result["warnings"])
-        self.assertIn("NaN", result["warnings"][0])
-        self.assertIn("'Total'", result["warnings"][0])
+        self.assertEqual(len(result["warnings"]), 2, result["warnings"])
+        self.assertIn("'NaN' appears in the text after using 'Total'", result["warnings"][0])
+        self.assertIn("'Infinity' appears in the text after using 'Zoom'", result["warnings"][1])
+
+    def test_inspects_every_state_that_a_view_transition_shows(self):
+        broken = {"Rate": "NaN", "Name": "undefined", "Ratio": "Infinity"}
+        warnings = self.check(page_with(
+            controls='<p id="out"></p>' + "".join(
+                f'<label>{name} <input id="{word}" type="range" min="0" max="10" value="0"></label>' for name, word in broken.items()
+            ),
+            script="""
+            for (const word of ['NaN', 'undefined', 'Infinity']) {
+              const show = () => { $('out').textContent = $(word).value === '5' ? word : `At ${$(word).value}`; };
+              $(word).addEventListener('input', () => document.startViewTransition(show));
+            }
+            """,
+        ))["warnings"]
+        self.assertEqual(len(warnings), 3, warnings)
+        for name, word in broken.items():
+            self.assertTrue(any(f"'{word}' appears in the text after using '{name}'" in warning for warning in warnings), warnings)
 
     def test_nothing_blocks_the_run_or_leaves_the_page(self):
         names = ("Alert", "Confirm", "Ask", "Print", "Open", "Copy", "Enlarge", "Reload", "Leave", "Post", "Last")
