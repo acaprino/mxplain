@@ -15,4 +15,4 @@ Since 0.1.11, MXplain is written from scratch and depends on no outside project.
 - Moves mxplain-skills from commit e0d3722 to commit d82f179.
 - The catalog is 3 capabilities from 1 input.
 
-Released from `mxplain.mp` (SHA-256 `b671781a432923212e6e3b3a9d2d2df640bed384f7cf4293582cf18796319658`) as pushed to acaprino/mxplain at commit `1f0adb9069136b752de6d30e24262c756661edfd`; the store was written by Mukade at commit `da9a3364ee2f5169f04e7e2c20011b1fa0adb786`.
+Released from `mxplain.mp` (SHA-256 `b671781a432923212e6e3b3a9d2d2df640bed384f7cf4293582cf18796319658`) of acaprino/mxplain; the store was written by Mukade at commit `481eeb78d171169900eb5e0c57627f24d156d606`.
