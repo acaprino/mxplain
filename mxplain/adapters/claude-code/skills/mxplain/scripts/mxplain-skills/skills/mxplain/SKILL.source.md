@@ -1,154 +1,69 @@
 ---
 name: mxplain
 description: >-
-  Explain any concept, bug fix, code change, research paper, article, PDF, or
-  process as a verified, self-contained, technical-minimalist interactive HTML
-  page. Built for vibecoding and fast technical orientation: opens with
-  impacted feature, root-cause context, and blast radius before Feynman
-  progressive depth, ADHD-friendly chunking, operable SVG/Canvas visuals,
-  X-vs-Y tables, and a mandatory claim-by-claim anti-hallucination gate. Use
-  whenever the user asks to explain, break down, or understand a bug fix, code
-  change, topic, or document. For repositories, diffs, or source-code
-  mechanisms, delegate intake to `mxplain-codebase`.
+  Explain a concept, bug fix, code change, paper, article, PDF or process as one
+  offline HTML page, with a figure the reader can operate and every claim checked
+  against its source. Use whenever the user asks to explain, break down or
+  understand a topic, a document or a change. For code, diffs and repositories
+  `mxplain-codebase` collects the facts first; to check a page that already exists
+  use `mxplain-verify`. Not for short answers in chat, slides or prose edits.
 license: MIT
 compatibility: >-
-  Works with Antigravity, Claude Code, Gemini CLI, Codex, Cursor, and any
-  Agent Skills host. Python 3 (standard library only) is optional for running
-  the HTML validator script; Node.js is optional for JS syntax verification.
+  Works on any Agent Skills host. Python 3 builds and checks the page. If Chrome,
+  Edge or Chromium is installed the check also opens it and tries its controls; with
+  Node.js it also checks the syntax of the scripts.
 metadata:
   plugin: mxplain
-  version: "0.0.1"
 ---
 
-# MXplain — Interactive Technical Explainer
+# Explain something as a page
 
-Turn any subject into a single, offline-ready, technical-minimalist HTML explainer
-that a reader can scan in 30 seconds and genuinely master in 10 minutes.
+The result is one HTML file that opens offline. Its reader gets the point in half a minute and understands the subject in about ten. Write everything visible in the language of the user's request.
 
-**Language rule:** These instructions are in English for maximum cross-model
-precision. **Always write the generated HTML page (prose, labels, interactive
-controls, and verification footer) in the same language as the user's request.**
+## 1. Collect the facts
 
-## When to Delegate
+Read the source before you plan the page.
 
-- **Bug fix, PR/diff, repository, module, or source-code mechanism:** Follow
-  [mxplain-codebase](../mxplain-codebase/SKILL.md) for grounded code intake,
-  impacted-feature mapping, and `file:line` tracing, then return here for HTML
-  assembly and validation.
-- **Fact-checking an existing explainer without rewriting it from scratch:** Run
-  [mxplain-verify](../mxplain-verify/SKILL.md) directly.
+| The user gives | Collect |
+|---|---|
+| Code, a diff, a bug, a repository | Follow [mxplain-codebase](../mxplain-codebase/SKILL.md) and come back here with its list |
+| A document | Read all of it, not only the abstract: the problem, the method, the results with their numbers, baselines and data, the limits the authors state |
+| A concept | The definition in its primary source (paper, RFC, official documentation) and the conditions under which it holds |
+| A process or a decision | Who takes part, the states, what moves one to the next, and what happens on a timeout, a refusal or a retry. For a decision, the real options and the criteria |
 
-## Workflow (Always Run in Order)
+Keep a numbered list in your notes, one fact per line, with where it comes from (`file:line`, section, table, URL, calculation) and how certain the source is. The page takes its content only from this list. What you could not confirm stays off the page, or stays on it marked as not verified. Never fill a gap from memory.
 
-### 1. Intake and Grounding
-1. Identify the source mode and read [source-modes.md](./references/source-modes.md):
-   - **Bug Fix / Code Change / Feature (Vibecoding)** (hand off intake to `mxplain-codebase`)
-   - **Codebase / Mechanism** (hand off intake to `mxplain-codebase`)
-   - **Abstract Concept** (algorithm, physics, finance, protocol, architecture)
-   - **Document / Paper / Article / PDF** (local file, pasted text, or URL)
-   - **Process / Architecture / Decision** (workflow, trade-offs, system design)
-2. Ground the **real-world context first**: what product feature, user flow, or
-   practical reality this belongs to, why the problem happens (symptom -> root
-   cause), and what is inside vs. outside scope.
-3. Read the primary source or verify canonical facts *before* outlining. Never invent
-   numbers, quotes, citations, APIs, benchmarks, or formulas from vague recall.
-4. Separate **verified facts** from **intuitive analogies** in your working notes.
-   An analogy is a learning bridge, never a hidden factual claim.
+Then decide the one question the page answers, the small real case that shows the answer, and what the reader will change in the figure.
 
-### 2. Pedagogical Outline (Context + Feynman + ADHD)
-Read [pedagogy-adhd.md](./references/pedagogy-adhd.md) and structure the page in
-pedagogical comprehension order — **not** the source document's original section order:
+## 2. Write the content
 
-1. **Layer 1 — Context & 2-Line Core (`data-layer="tldr"`)**:
-   Orient the reader *before* explaining mechanics:
-   - **2-sentence core summary** in plain words (what happened / what it does + why it exists).
-   - **Context & Impact Strip (`data-mxplain="context"`)** — 3 compact cards:
-     1. *Impacted feature / Real-world context* (where this lives and what user flow or reality it touches)
-     2. *Why it happens / Problem solved* (the symptom & root cause, or the bottleneck it removes)
-     3. *Scope / What changes* (exact blast radius — what is in scope vs. untouched)
-   - Collapsible `<details>` block for **Optional Prerequisites** so experienced
-     readers skip straight ahead while beginners never feel lost.
-2. **Layer 2 — Concrete Example & Analogy (`data-layer="analogy"`)**:
-   **Concrete toy example BEFORE abstract theory.** Walk through tiny, real numbers
-   or a tangible scenario. Explicitly tag any metaphor with an `Analogy` badge and
-   state *where the analogy breaks down*.
-3. **Layer 3 — Real Mechanism & Visual Walkthrough (`data-layer="mechanism"`)**:
-   Show how it actually works step by step:
-   - At least **one operable visual figure** (hand-crafted inline SVG or Canvas
-     with sliders, steppers, toggles, or live computed values — **zero Mermaid
-     slop**, max **9 nodes / 12 connectors / 1–2 focal accents**, 4px SVG grid,
-     and the Accessible SVG contract `<title>` + `<desc>`). For topological bug
-     fixes or refactors, prefer the **Architecture Delta** (`Before · Changes ·
-     After`) pattern.
-   - At least **one X-vs-Y comparison table** (comparing alternatives, before/after,
-     or commonly confused concepts).
-   - Deep technical details, math derivations, or edge cases tucked inside clean
-     `<details>` disclosures so the main track stays scannable.
-4. **Verification Ledger (`data-mxplain="verification"`)**:
-   A compact footer ledger listing the source basis, epistemic badges used
-   (`Verified`, `Analogy`, `Computed`), and the outcome of the `mxplain-verify` gate.
+Read [writing.md](references/writing.md), [figures.md](references/figures.md) and [page.md](references/page.md) before the first line. Write the content file once, as final text, with the name the user asked for or `<topic>-explainer.html` in the workspace.
 
-Do **not** add classroom quizzes or self-test questionnaires unless the user explicitly asks for them.
+## 3. Build and check
 
-### 3. Build the Self-Contained HTML
-Read [design-system.md](./references/design-system.md) and
-[interactive-patterns.md](./references/interactive-patterns.md), and start from
-[starter-template.html](./assets/starter-template.html).
-
-Non-negotiable technical constraints:
-- **Single self-contained file:** Inline `<style>` and inline `<script>`. Zero
-  external JS/CSS CDNs, zero external webfont requests (use the crisp system
-  technical font stack so it loads instantly offline).
-- **Fixed technical-minimalist aesthetic:** Full-width responsive app shell with
-  a sticky vertical sidebar on desktop (collapsing cleanly to a compact
-  horizontal top bar on mobile), crisp 1px borders, neutral surface scale, one
-  purposeful technical accent color, light and dark theme toggle (respecting
-  `prefers-color-scheme`), generous whitespace, tabular numbers
-  (`font-variant-numeric: tabular-nums`), visible `:focus-visible` outlines,
-  `forced-colors` safety, and `@media (prefers-reduced-motion: reduce)`.
-- **ADHD rhythm:** Keep every `<p>` block under 75 words (ideally 25–55 words).
-  Never ship a wall of text. One idea per block, clear scannable subheadings,
-  sticky reading progress indicator, and jump links to all 3 layers.
-- **Isolated interactive JS:** Wrap each interactive widget in its own IIFE
-  `(() => { ... })();`, compute real outputs from the actual equations/rules
-  (never fake hardcoded animations that contradict the prose), and ensure full
-  keyboard accessibility.
-
-Save the file in the workspace with a clean kebab-case filename (e.g.,
-`<topic>-explainer.html` or the path the user requested).
-
-### 4. Mandatory Anti-Hallucination Gate
-**Never skip this step.** Run [mxplain-verify](../mxplain-verify/SKILL.md) on the
-HTML file you just wrote:
-- Verify every factual claim, number, formula, quote, and code reference.
-- Verify that every interactive JS calculation matches the prose and real math.
-- Verify every analogy is explicitly labeled and states its limit.
-- Fix or remove every failed claim and stamp the Verification Ledger in the HTML.
-
-### 5. Mandatory Natural Prose Pass (De-AI + ADHD Rhythm)
-Read [prose-humanize.md](./references/prose-humanize.md) and polish the visible
-prose (`<p>`, `<summary>`, headings, live captions) **without altering verified
-facts, numbers, formulas, code, caveats, or HTML structure**:
-- Strip AI writing tells (puffery, trailing participial/gerund riders, copula
-  avoidance, em-dash connectors, burocratese, meta-commentary, bold spam).
-- Keep paragraphs short and scannable for ADHD readers while varying sentence
-  rhythm so the page reads as written by a real engineer, not a chatbot.
-- Run the 5-point fidelity check (entities/numbers, negations, modality,
-  conditions/order, verbatim quotes) before moving on.
-
-### 6. Automated Structural Validation
-Run the bundled zero-dependency Python validator (resolve `./scripts/validate_explainer.py`
-relative to this skill's directory):
+Run this from the folder of this skill, or with the full path of the script:
 
 ```bash
-python scripts/validate_explainer.py <output-file.html>
+python scripts/build_page.py <file.html>
 ```
 
-Fix every reported `ERROR` (and address meaningful `WARN` findings) until the
-validator exits with code `0`.
+It puts the frame around the content, in the same file, and checks the page. Fix every `ERROR`. Fix each `WARN`, or know why the page is right as it is. After any change run the same command again.
 
-### 7. Delivery
-Give the user:
-1. The clickable path to the generated HTML file (ready to open in any browser).
-2. A one-line summary of the interactive widgets, the `mxplain-verify` verdict,
-   and prose-pass status.
+## 4. Check the claims
+
+Never skip this step. Follow [mxplain-verify](../mxplain-verify/SKILL.md) on the finished file. It corrects the page, fills in its verification block and builds it again.
+
+## 5. Deliver
+
+Give the path of the file. Say in one line what the reader can operate, then the outcome of the check: what was corrected, what could not be verified, and any part of the check that did not run.
+
+## A moving scene, only when a drawing is not enough
+
+When motion in space is what must be understood, a scene made with [Visualize](https://github.com/Aaryan1524/Visualize) can be added next to the figure. Put `<!-- mxplain-visualize:demo -->` where it goes, after the figure in the mechanism section, then:
+
+```bash
+python scripts/embed_visualize.py <page.html> <player.html> <output.html> --title "..." --open-label "..." --close-label "..."
+python scripts/check_visualize.py <output.html>
+```
+
+The figure stays, and must explain the mechanism alone: a reader who has asked for reduced motion sees only that. Compare the states of the scene with your own calculation. If the tools are missing, use the figure. If the user asked for Visualize by name and it cannot be had, ask before using anything else.

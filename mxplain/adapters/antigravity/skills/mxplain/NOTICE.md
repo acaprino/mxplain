@@ -1,4 +1,4 @@
-MXplain v0.1.11 — Aggregated NOTICE
+MXplain v0.2.0 — Aggregated NOTICE
 
 The following upstream works are adapted and merged into MXplain:
 
@@ -7,5 +7,6 @@ The following upstream works are adapted and merged into MXplain:
   Modified and merged into MXplain.
 
 Runtime Dependencies (Not Bundled):
-  - Python 3 (standard library only, for validate_explainer.py) (): PSF runtime prerequisite, not bundled by Muro
-  - Node.js (optional, for inline JavaScript syntax checks in validate_explainer.py) (): MIT runtime prerequisite, not bundled by Muro
+  - Python 3 (standard library only, to build and check a page) (): PSF runtime prerequisite, not bundled
+  - Chrome, Edge or Chromium (optional, to open the page while checking it) (): runtime prerequisite, not bundled
+  - Node.js (optional, for the syntax check of a page's scripts and for a Visualize scene) (): MIT runtime prerequisite, not bundled

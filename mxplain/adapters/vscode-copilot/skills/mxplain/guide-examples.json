@@ -21,10 +21,10 @@
         {
           "capability": "explainer-verify",
           "intent": "mxplain.verify-explainer",
-          "reason": "Every generated explainer must pass the claim-by-claim anti-hallucination and JS math parity gate before delivery."
+          "reason": "Every new page has its claims and its calculations checked before delivery."
         }
       ],
-      "reason": "Build the single-file interactive HTML explainer, then verify every equation, citation, and JS widget calculation.",
+      "reason": "Build the page, then check every equation, citation and value computed by its figure.",
       "questions": []
     },
     {
@@ -36,7 +36,7 @@
         {
           "capability": "html-explainer",
           "intent": "mxplain.explain-document",
-          "reason": "Re-orders the PDF paper into Feynman comprehension layers with an interactive parameter calculator.",
+          "reason": "The page explains the paper in the order that is easiest to follow, with a calculator the reader can operate.",
           "needs": [
             {
               "requires": "codebase-explainer",
@@ -48,10 +48,10 @@
         {
           "capability": "explainer-verify",
           "intent": "mxplain.verify-explainer",
-          "reason": "Audits every claim and calculator formula against the PDF and exact Python arithmetic."
+          "reason": "Every claim is checked against the PDF and the calculator against a calculation of its own."
         }
       ],
-      "reason": "Document-mode explainer assembly followed by mandatory claim-by-claim verification.",
+      "reason": "Read the whole paper, build the page, then check it claim by claim.",
       "questions": []
     },
     {
@@ -63,12 +63,12 @@
         {
           "capability": "codebase-explainer",
           "intent": "mxplain.codebase-bugfix",
-          "reason": "The bug fix lives in real source code and requires verified git diff inspection, file:line anchors, and blast radius tracing first."
+          "reason": "The fix is in real code: the diff, the cause and the other callers are read first, with file and line."
         },
         {
           "capability": "html-explainer",
           "intent": "mxplain.explain-code",
-          "reason": "Assemble the single-file interactive HTML page with Architecture Delta or execution stepper from codebase_trace.",
+          "reason": "The page is written from that trace, with a figure that follows the case step by step.",
           "needs": [
             {
               "requires": "codebase-explainer",
@@ -80,10 +80,10 @@
         {
           "capability": "explainer-verify",
           "intent": "mxplain.verify-explainer",
-          "reason": "Re-open referenced workspace files to verify every symbol, line range, snippet, and branch condition."
+          "reason": "Every file named is opened again to check symbols, lines, snippets and branches."
         }
       ],
-      "reason": "Trace real code first, assemble the interactive explainer, then audit all code references against the workspace.",
+      "reason": "Trace the code, build the page from the trace, then check the page against the code.",
       "questions": []
     },
     {
@@ -107,7 +107,7 @@
       "stack_tokens": [],
       "status": "no_match",
       "selections": [],
-      "reason": "Standalone prose humanization belongs to the separate text-humanizer plugin; MXplain uses its native prose-humanize.md only inside HTML explainers.",
+      "reason": "Editing prose belongs to the separate text-humanizer plugin. MXplain writes only the text of its own pages.",
       "questions": []
     },
     {
