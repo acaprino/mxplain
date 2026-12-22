@@ -145,7 +145,8 @@ details[open] > summary::after { content: "−" / ""; }
 table { width: 100%; border-collapse: collapse; overflow-wrap: normal; text-align: start; }
 th, td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
 tr:last-child > * { border-bottom: 0; }
-th { font-weight: 600; }
+/* Without this a browser centres the headers above values that start at the edge */
+th { font-weight: 600; text-align: inherit; }
 th[scope="col"] { border-bottom: 1px solid var(--border); background: var(--surface-subtle); color: var(--ink-muted); font: 600 .8125rem/1.35 var(--font-mono); }
 .num { text-align: end; }
 

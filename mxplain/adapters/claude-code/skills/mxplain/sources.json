@@ -18,7 +18,7 @@
     {
       "id": "mxplain-skills",
       "repo_url": "https://github.com/acaprino/mxplain",
-      "commit": "879a959e022dd7a7e0bbb58c9aa7c0abf9cd78a2",
+      "commit": "e0d37223b9303ca9d05b7da38f5805b2f5e88586",
       "pin": "static",
       "license": "MIT",
       "copyright": "Copyright (c) 2026 Alfio Caprino",

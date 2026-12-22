@@ -8,7 +8,7 @@ MXplain is written from scratch and depends on no outside project. The agent now
 - Every claim is checked against its source with a defined list: numbers, quotes, code, computed values and the states of each figure. A correction is checked again.
 - Visualize stays an optional external player. No text or licence of another project is carried.
 
-- Moves mxplain-skills from commit d0055c7 to commit 879a959.
+- Moves mxplain-skills from commit d0055c7 to commit e0d3722.
 - The catalog is 3 capabilities from 1 input.
 
-Released from `mxplain.mp` (SHA-256 `be4438e7e9e9217125e13f7af3434cc3929c0747ab9f63831b9dde9acd0fc0a6`) as pushed to acaprino/mxplain at commit `ae8a9de04520f3471878df7289d261ce611adeba`; the store was written by Mukade at commit `da9a3364ee2f5169f04e7e2c20011b1fa0adb786`.
+Released from `mxplain.mp` (SHA-256 `25b0e9f41090972928351d334accf7a109b0b9a3010f66a33c2a2d2ca41f3dd4`) as pushed to acaprino/mxplain at commit `413f16bf3838c944974136d3061ee8807e51a47a`; the store was written by Mukade at commit `da9a3364ee2f5169f04e7e2c20011b1fa0adb786`.

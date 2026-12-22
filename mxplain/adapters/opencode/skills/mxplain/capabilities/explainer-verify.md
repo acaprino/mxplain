@@ -38,6 +38,6 @@ Return `verification_ledger` as JSON `{"html_path": "...", "verdict": "PASS|PASS
 
 ## Sources
 
-Source: mxplain-skills (`https://github.com/acaprino/mxplain`, commit `879a959e022dd7a7e0bbb58c9aa7c0abf9cd78a2`, MIT).
+Source: mxplain-skills (`https://github.com/acaprino/mxplain`, commit `e0d37223b9303ca9d05b7da38f5805b2f5e88586`, MIT).
 - Selected paths: `skills/mxplain-verify/SKILL.md` (packaged as `SKILL.source.md`), and the scripts of `skills/mxplain`.
 - Relations: follows every `html-explainer`, and works alone on a page that already exists.

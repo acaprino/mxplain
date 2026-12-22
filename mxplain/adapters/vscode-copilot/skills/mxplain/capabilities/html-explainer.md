@@ -38,7 +38,7 @@ Return `explainer_html` as JSON `{"html_path": "...", "language": "...", "source
 
 ## Sources
 
-Source: mxplain-skills (`https://github.com/acaprino/mxplain`, commit `879a959e022dd7a7e0bbb58c9aa7c0abf9cd78a2`, MIT).
+Source: mxplain-skills (`https://github.com/acaprino/mxplain`, commit `e0d37223b9303ca9d05b7da38f5805b2f5e88586`, MIT).
 - Selected paths: `skills/mxplain/SKILL.md` (packaged as `SKILL.source.md`), `references/writing.md`, `references/figures.md`, `references/page.md`, and in `scripts/` the page builder, its shell, the validator and the Visualize helpers.
 - Runtime dependencies: Python 3. Optional: Chrome, Edge or Chromium to open the page while checking it, Node.js for the syntax of its scripts.
 - Relations: needs `codebase-explainer` when the subject is code, and is always followed by `explainer-verify`.
