@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MUKADE_REVISION = "da9a3364ee2f5169f04e7e2c20011b1fa0adb786"
+MUKADE_REVISION = "481eeb78d171169900eb5e0c57627f24d156d606"
 DEFAULT_OPERATION = "Rebuild MXplain with its audit policy"
 
 
