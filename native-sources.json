@@ -1,7 +1,7 @@
 {
   "mxplain-skills": {
     "repository": "https://github.com/acaprino/mxplain",
-    "commit": "e0d37223b9303ca9d05b7da38f5805b2f5e88586",
+    "commit": "d82f17940cd69a0ac620d7fbc6aee1e0c20450d7",
     "skills": {
       "mxplain": "skills/mxplain/SKILL.md",
       "mxplain-codebase": "skills/mxplain-codebase/SKILL.md",

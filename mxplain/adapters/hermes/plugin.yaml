@@ -1,6 +1,6 @@
 {
   "name": "mxplain",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Use when turning concepts, bug fixes, code, papers, PDFs or processes into verified offline interactive HTML explainers, or auditing their claims, citations, values or NaN. Includes conditional creation after an audit. Audit each new page. Exclude chat answers, decks and prose edits. If a required renderer like Visualize is unavailable, ask before invoking unless the user approved a substitute.",
   "author": "Mukade contributors"
 }

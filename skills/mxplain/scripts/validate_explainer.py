@@ -1105,6 +1105,8 @@ def _open_page(html_text: str) -> dict[str, Any]:
     command = [
         browser, "--headless", f"--user-data-dir={folder / 'profile'}", "--no-first-run", "--hide-scrollbars",
         "--window-size=1800,1200", "--host-resolver-rules=MAP * ~NOTFOUND",
+        # From version 159 on, a headless Chrome has WebGL only with this flag.
+        "--enable-unsafe-swiftshader",
         "--webrtc-ip-handling-policy=disable_non_proxied_udp", "--virtual-time-budget=36000000",
         "--dump-dom", (folder / "wrapper.html").as_uri(),
     ]
