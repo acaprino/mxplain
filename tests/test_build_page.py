@@ -298,6 +298,7 @@ class CommandLineTests(unittest.TestCase):
         script = """
         const drawn = document.getElementById('pool-b').ownerSVGElement;
         if (drawn.style.maxWidth !== '448px') throw new Error('drawing measured before it has its size');
+        if (getComputedStyle(document.querySelector('#again th')).textAlign !== 'start') throw new Error('header not above its values');
         for (const part of [drawn, document.querySelector('.controls-row')]) {
           part.toggleAttribute('hidden', true);
           if (part.getClientRects().length) throw new Error('hidden, and still there');
@@ -314,7 +315,7 @@ class CommandLineTests(unittest.TestCase):
           });
         });
         """
-        content = CONTENT.replace("</script>", script + "</script>").replace("</main>", '<div class="svg-wrap" id="again"></div></main>')
+        content = CONTENT.replace("</script>", script + "</script>").replace("</main>", '<div class="svg-wrap" id="again"><table><tr><th scope="col">n</th></tr></table></div></main>')
         for name, page in ("left to right", content), ("right to left", content.replace('lang="it"', 'lang="ar" dir="rtl"')):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / "page.html"
