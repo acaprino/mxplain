@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from pathlib import Path
 import re
 import runpy
-import shutil
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -21,22 +19,6 @@ FRAME = "iframe[data-mxplain-visualize]"
 FALLBACK = "[data-layer=mechanism] svg:not([aria-hidden=true]), [data-layer=mechanism] canvas"
 VIEWPORTS = ((1280, 800), (390, 844))
 TIMEOUT = 6_000
-
-
-def _chrome() -> str | None:
-    if configured := os.environ.get("CHROME_PATH"):
-        return configured
-    for binary in ("google-chrome", "chromium", "chromium-browser", "chrome"):
-        if path := shutil.which(binary):
-            return path
-    for variable in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
-        directory = os.environ.get(variable)
-        if directory:
-            candidate = Path(directory) / "Google/Chrome/Application/chrome.exe"
-            if candidate.is_file():
-                return str(candidate)
-    candidate = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-    return str(candidate) if candidate.is_file() else None
 
 
 def _require(condition: bool, message: str) -> None:
@@ -141,9 +123,8 @@ def _check_viewport(browser: Browser, html: bytes, width: int, height: int, expe
 
 def check_file(path: Path, chrome: str | None = None) -> dict[str, object]:
     """Verify offline operation, keyboard navigation, and reduced-motion behavior."""
-    validator = Path(__file__).with_name("validate_explainer.py")
-    validate_file = runpy.run_path(str(validator))["validate_file"]
-    report = validate_file(path)
+    validator = runpy.run_path(str(Path(__file__).with_name("validate_explainer.py")))
+    report = validator["validate_file"](path)
     if not report["ok"]:
         raise RuntimeError("Structural validation failed: " + "; ".join(report["errors"]))
     count = report["stats"]["embedded_players"]
@@ -157,7 +138,7 @@ def check_file(path: Path, chrome: str | None = None) -> dict[str, object]:
     try:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(
-                executable_path=chrome or _chrome(),
+                executable_path=chrome or validator["find_browser"](),
                 args=["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
             )
             try:

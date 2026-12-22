@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Zero-dependency structural & pedagogical validator for MXplain HTML explainers."""
+"""Zero-dependency validator for MXplain HTML explainers.
+
+It reads the HTML, then opens the page in an installed Chrome, Edge or Chromium, at the width of a phone and of a
+desktop, and uses every control as a reader would.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
+import time
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -24,8 +32,6 @@ CSS_EXT_URL_RE = re.compile(r"url\(\s*['\"]?\s*(?:https?:)?//", re.IGNORECASE)
 CSS_URL_RE = re.compile(r"""url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\)""", re.IGNORECASE)
 ADHD_WARN_WORDS = 75
 ADHD_ERROR_WORDS = 110
-SVG_NODE_BUDGET = 9
-SVG_DEFS_CONTAINERS = frozenset({"defs", "symbol", "marker", "pattern", "clippath", "mask"})
 JS_VALIDATABLE_TYPES = {"", "text/javascript", "application/javascript", "module"}
 EMBEDDED_PLAYER_CSP = (
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
@@ -34,6 +40,355 @@ EMBEDDED_PLAYER_CSP = (
 )
 OFFLINE_CSP_DIRECTIVES = frozenset(EMBEDDED_PLAYER_CSP.split("; "))
 PLAYER_SCRIPT_TYPES = JS_VALIDATABLE_TYPES | {"application/json", "application/ld+json"}
+
+BROWSER_NAMES = (
+    "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "microsoft-edge", "msedge",
+)
+WINDOWS_BROWSERS = (
+    "Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe", "Chromium/Application/chrome.exe",
+)
+MAC_BROWSERS = ("Google Chrome", "Microsoft Edge", "Chromium")
+# Inside Playwright's folder: the whole browser first, then the one that only runs headless.
+PLAYWRIGHT_BROWSERS = (
+    "chromium-*/*/chrome", "chromium-*/*/chrome.exe", "chromium-*/*/*.app/Contents/MacOS/*",
+    "chromium_headless_shell-*/*/chrome-headless-shell", "chromium_headless_shell-*/*/chrome-headless-shell.exe",
+    "chromium_headless_shell-*/*/headless_shell", "chromium_headless_shell-*/*/headless_shell.exe",
+)
+
+BROWSER_SECONDS = 60
+MIN_LABEL_PIXELS = 11
+DESKTOP_HEIGHT = 900
+# What may precede <html>, read as a browser reads it: a comment also ends at --!>.
+PREAMBLE_RE = re.compile(
+    r"[\t\n\f\r ]*(?:(?:<!--(?:-?>|.*?--!?>)|<(?!!--)[!?][^>]*>)[\t\n\f\r ]*)*", re.DOTALL
+)
+
+# The page is untrusted, so each copy has one way to send its result: a port that its probe hands over before any
+# script of the page runs. The answer is written as ASCII without < > &, so nothing in it can end the <pre>.
+# Virtual time skips every wait and hardly draws, but it stands still while a request is on its way: that is how the
+# wrapper waits for a frame, because the page's own policy may forbid it any request.
+WRAPPER = r"""<!doctype html><meta charset="utf-8"><title>MXplain</title>
+<style>body { margin: 0; white-space: nowrap } iframe { border: 0 }</style><pre></pre>
+<script>
+const ports = new Map(), results = {}, dot = URL.createObjectURL(new Blob(['.']));
+async function nextFrame() {
+  let drawn = false;
+  requestAnimationFrame(() => { drawn = true; });
+  for (let i = 0; !drawn && i < 500; i++) await fetch(dot);
+}
+addEventListener('message', ({ source, ports: [port] }) => {
+  const frame = [...document.querySelectorAll('iframe')].find(({ contentWindow }) => contentWindow === source);
+  if (!frame || ports.has(frame)) return;
+  ports.set(frame, port);
+  port.onmessage = async ({ data }) => {
+    if (data === 'draw') return port.postMessage(await nextFrame());
+    results[frame.width] = data;
+    frame.remove();
+    if (document.querySelector('iframe')) return;
+    document.querySelector('pre').textContent = JSON.stringify(results)
+      .replace(/[^ -~]|[<>&]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+  };
+});
+</script>
+<iframe src="page.html" width="390" height="844" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+<iframe src="page.html" width="1280" height="900" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+"""
+
+# Runs before the page's own scripts, which may give names like Event or performance another meaning.
+PROBE = r"""(() => {
+  'use strict';
+  document.currentScript.remove();
+  const { port1, port2 } = new MessageChannel();
+  let drawn;
+  port1.onmessage = () => drawn();
+  parent.postMessage('', '*', [port2]);
+  const send = port1.postMessage.bind(port1);
+  const { Event, Map, Math, Promise, Set, String, getComputedStyle, performance, setTimeout } = window;
+
+  const errors = [], broken = [], used = [];
+  // Dead controls and endless animations cost real time, of which there is only so much.
+  let overflow = null, cut = null, current = null, acted = false, patience = 300;
+  const tidy = text => text.replace(/\s+/g, ' ').trim().slice(0, 60);
+  const fail = (error, line) => {
+    const text = String(error).slice(0, 500);
+    if (errors.length > 9 || errors.some(known => known.text === text)) return;
+    errors.push({ text, line: +(/page\.html:(\d+):/.exec(error.stack)?.[1] ?? line), control: current });
+  };
+  // Without an error object it is a missing file or a harmless notice of ResizeObserver.
+  addEventListener('error', event => { if (event.error) fail(event.error, event.lineno); }, true);
+  addEventListener('unhandledrejection', ({ reason }) => {
+    if (!/^(NotAllowed|Abort)Error$/.test(reason?.name)) fail(reason ?? 'Promise rejected without a reason', 0);
+  }, true);
+
+  // What a control asks of the browser is an effect too, though the markup does not show it.
+  for (const owner of [Element.prototype, window]) {
+    for (const name of ['animate', 'scroll', 'scrollBy', 'scrollIntoView', 'scrollTo']) {
+      const native = owner[name];
+      if (native) owner[name] = function (...args) {
+        acted = true;
+        // Smooth scrolling would go on for many frames, in the turn of other controls.
+        return native.apply(this, args.map(arg => arg?.behavior ? { ...arg, behavior: 'instant' } : arg));
+      };
+    }
+  }
+  // Of these nothing may stop the run or leave the page.
+  window.alert = window.print = window.open = () => { acted = true; };
+  window.confirm = () => (acted = true);
+  window.prompt = (_, text = '') => { acted = true; return text; };
+  Element.prototype.requestFullscreen = async () => { acted = true; };
+  if (navigator.clipboard) navigator.clipboard.write = navigator.clipboard.writeText = async () => { acted = true; };
+  window.navigation?.addEventListener('navigate', event => {
+    if (!event.destination.sameDocument) event.preventDefault();
+    if (event.destination.sameDocument || event.navigationType === 'reload') acted = true;
+  });
+
+  // Virtual time hardly draws, so animation frames become timers. A page that never stops drawing gets fewer of
+  // them after a while: its clock runs on, its work does not.
+  let frames = 0;
+  window.requestAnimationFrame = draw => setTimeout(() => draw(performance.now()), ++frames > 300 ? 500 : 16);
+  window.cancelAnimationFrame = clearTimeout;
+  const sleep = ms => new Promise(done => setTimeout(done, ms));
+  // A view transition would wait for the browser to draw until it fails.
+  if (document.startViewTransition) {
+    document.startViewTransition = change => {
+      const done = sleep(0).then(() => (change?.update ?? change)?.());
+      return { ready: done, finished: done, updateCallbackDone: done, skipTransition() {} };
+    };
+  }
+  // Transitions, observers and workers follow the frames the browser draws, not the timers.
+  async function realFrames() {
+    for (let i = 0; i < 3 && patience > 0; i++, patience--) {
+      await new Promise(done => { drawn = done; send('draw'); });
+      for (const animation of document.getAnimations()) {
+        try { if (animation.playState === 'running') animation.finish(); } catch { /* An endless one refuses. */ }
+      }
+      await sleep(500);
+    }
+  }
+  // Otherwise a WebGL canvas is empty again when its pixels are compared.
+  const { getContext } = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (type, options) {
+    return getContext.call(this, type, { ...options, preserveDrawingBuffer: true });
+  };
+  const pixels = canvas => { try { return canvas.toDataURL(); } catch { return ''; } };
+
+  const visible = element => element.checkVisibility({ checkVisibilityCSS: true });
+  const controls = () => [...(document.querySelector('main') || document.body)
+    .querySelectorAll('button, input:not([type=hidden]), select, textarea')]
+    .filter(control => control.id !== 'theme-toggle' && !control.matches(':disabled') && !control.readOnly && visible(control));
+
+  function describe(element) {
+    const mark = ['id', 'class'].find(name => element.getAttribute(name));
+    return `<${element.localName}` + (mark ? ` ${mark}="${element.getAttribute(mark)}">` : `> '${tidy(element.textContent)}'`);
+  }
+
+  function nameOf(control) {
+    const label = control.labels?.[0]?.cloneNode(true);
+    for (const field of label?.querySelectorAll('select, textarea') ?? []) field.remove();
+    return tidy(control.getAttribute('aria-label') || label?.textContent || (control.matches('button') && control.innerText) || '')
+      || describe(control);
+  }
+
+  // What a reader can see outside the control, and the words of a button, because Pause may become Resume.
+  function look(control) {
+    const seen = [control.matches('button') && control.textContent];
+    for (const element of document.querySelectorAll('*')) {
+      if (control.contains(element)) continue;
+      seen.push(element.tagName, visible(element));
+      for (const { name, value } of element.attributes) seen.push(name, value);
+      seen.push([...element.childNodes].map(node => node.nodeType === 3 ? node.nodeValue : '<').join(''));
+      if ('value' in element && !(element.type === 'radio' && element.name === control.name)) seen.push(element.value, element.checked);
+      if (element.localName === 'canvas') seen.push(pixels(element));
+    }
+    return seen.join('\n');
+  }
+
+  // An animation that plays step by step is over when nothing has changed for two seconds.
+  async function settled(control) {
+    let last = look(control);
+    for (let i = 0; i < 5; i++, patience -= 10) {
+      await sleep(2000);
+      const now = look(control);
+      if (now === last || patience <= 0) return now;
+      last = now;
+    }
+    return last;
+  }
+
+  async function changed(control, before) {
+    for (const wait of [100, 300, 800]) {
+      await sleep(wait);
+      if (acted || look(control) !== before) return true;
+    }
+    return false;
+  }
+
+  // The value farthest from the first one comes last, so that a reset has something to undo.
+  function actions({ control, start }) {
+    const set = (key, value) => () => {
+      control[key] = value;
+      for (const type of ['input', 'change']) control.dispatchEvent(new Event(type, { bubbles: true }));
+    };
+    const each = (key, values) => values.sort((a, b) => Math.abs(a - start) - Math.abs(b - start)).map(value => set(key, value));
+    if (control.matches('button, [type=checkbox], [type=radio], [type=button], [type=submit], [type=reset]')) return [() => control.click()];
+    if (control.matches('select')) return each('selectedIndex', [...control.options].filter(o => !o.matches(':disabled')).map(o => o.index));
+    if (control.matches('[type=range], [type=number]')) {
+      const step = control.step === 'any' ? 0 : +control.step || 1, isRange = control.type === 'range';
+      const low = control.min !== '' ? +control.min : isRange ? 0 : start - step;
+      const high = control.max !== '' ? +control.max : isRange ? 100 : start + step;
+      const middle = step ? low + Math.round((high - low) / 2 / step) * step : (low + high) / 2;
+      return each('value', [low, high, +middle.toFixed(10)]);
+    }
+    return control.selectionStart === null ? [] : [set('value', control.value.slice(0, -1) || 'a')];
+  }
+
+  function recordOf(control) {
+    let record = used.find(known => known.control === control);
+    if (record) return record;
+    // A page may draw its controls again, with another number in the name.
+    const label = nameOf(control), withoutNumbers = text => text.replace(/\d+/g, '');
+    record = used.find(known => !known.control.isConnected && withoutNumbers(known.label) === withoutNumbers(label));
+    if (!record) {
+      const twins = used.filter(known => known.label === label).length;
+      record = {
+        label, name: twins ? `${label} (${twins + 1})` : label, acts: 0, changed: false,
+        start: control.matches('select') ? control.selectedIndex : +control.value || 0,
+      };
+      used.push(record);
+    }
+    record.control = control;
+    return record;
+  }
+
+  const labels = () => [...document.querySelectorAll('svg text:not(defs *, symbol *)')]
+    .filter(text => text.textContent.trim() && text.getBoundingClientRect().width && visible(text));
+
+  // Whether the box around a drawing, or else the page, cuts this label. What can be scrolled into view is not cut.
+  function isCut(text) {
+    const page = document.documentElement;
+    let box = text.ownerSVGElement;
+    while (box !== page && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+    let { left, top, right, bottom } = box.getBoundingClientRect();
+    if (box === page || /auto|scroll/.test(getComputedStyle(box).overflowX)) {
+      if (box !== page) { left -= box.scrollLeft; top -= box.scrollTop; }
+      right = Math.max(right, left + box.scrollWidth);
+      bottom = Math.max(bottom, top + box.scrollHeight);
+    }
+    const { x, y, width, height } = text.getBBox(), { a, b, c, d, e, f } = text.getScreenCTM();
+    // A line is taller than its letters.
+    return [x, x + width].some(u => [y + height / 4, y + height * 3 / 4].some(v => {
+      const across = a * u + c * v + e, down = b * u + d * v + f;
+      return across < left - 1 || across > right + 1 || down < top - 1 || down > bottom + 1;
+    }));
+  }
+
+  const extraWidth = () => document.documentElement.scrollWidth - document.documentElement.clientWidth;
+
+  // The innermost element that is too wide with everything around it hidden.
+  function tooWide() {
+    const styles = new Map();
+    const hide = element => {
+      if (!styles.has(element)) styles.set(element, element.getAttribute('style'));
+      element.style.setProperty('display', 'none', 'important');
+    };
+    const show = element => {
+      const style = styles.get(element);
+      if (style === null) element.removeAttribute('style'); else element.setAttribute('style', style);
+    };
+    let found = document.body;
+    for (let next = found; next;) {
+      found = next;
+      const children = [...found.children];
+      children.forEach(hide);
+      next = extraWidth() > 1 ? null : children.find(child => {
+        show(child);
+        const wide = extraWidth() > 1;
+        if (!wide) hide(child);
+        return wide;
+      });
+    }
+    for (const element of styles.keys()) show(element);
+    return found.closest('table') || found;
+  }
+
+  async function inspect() {
+    // Something may be sliding in, which is over in a moment.
+    if (!overflow && extraWidth() > 1) await realFrames();
+    const extra = extraWidth();
+    if (!overflow && extra > 1) overflow = { pixels: extra, element: describe(tooWide()), control: current };
+    const label = !cut && labels().find(isCut);
+    if (label) cut = { words: tidy(label.textContent), control: current };
+    for (const [word] of document.body.innerText.matchAll(/\b(?:NaN|undefined|Infinity)\b/g)) {
+      if (!broken.some(known => known.word === word)) broken.push({ word, control: current });
+    }
+  }
+
+  async function operate(record, wait) {
+    const { control } = record;
+    let before = look(control);
+    for (const act of actions(record)) {
+      if (!control.isConnected) break;
+      current = record.name;
+      acted = false;
+      record.acts++;
+      act();
+      if (await changed(control, before)) {
+        record.changed = true;
+        before = await settled(control);
+      }
+      await inspect();
+    }
+    if (!wait) return;
+    // What comes late belongs to this control, not to the next one.
+    await realFrames();
+    if (look(control) !== before) record.changed = true;
+    await inspect();
+  }
+
+  addEventListener('load', async () => {
+    try {
+      document.documentElement.style.scrollBehavior = 'auto';
+      await realFrames();
+      await settled(document.head);
+      const sizes = labels().map(text => {
+        const { a, b, c, d } = text.getScreenCTM();
+        const units = [text, ...text.querySelectorAll('*')]
+          .filter(part => [...part.childNodes].some(node => node.nodeType === 3 && node.nodeValue.trim()))
+          .map(part => parseFloat(getComputedStyle(part).fontSize));
+        return [Math.min(Math.hypot(a, b), Math.hypot(c, d)) * Math.max(...units), tidy(text.textContent)];
+      });
+      const first = Math.min(...controls().map(control => control.getBoundingClientRect().bottom + window.scrollY));
+      await inspect();
+      for (const details of document.querySelectorAll('details')) {
+        details.name = '';
+        details.open = true;
+      }
+      await realFrames();
+      await settled(document.head);
+      await inspect();
+      for (const round of [1, 2]) {
+        const done = new Set();
+        const next = () => controls().filter(control => !control.matches('[data-visualize-toggle]')).map(recordOf)
+          .find(record => !done.has(record));
+        for (let record; done.size < 200 && (record = next());) {
+          done.add(record);
+          await operate(record, round === 1 || used.some(({ changed }) => !changed));
+          // A Back or Reset button works only after another control has moved something.
+          if (round === 1 || !record.changed) continue;
+          for (const silent of used) {
+            if (!silent.changed && patience-- > 0 && controls().includes(silent.control)) await operate(silent, false);
+          }
+        }
+      }
+      send({
+        errors, broken, overflow, cut, sizes, first,
+        controls: used.filter(({ acts }) => acts).map(({ name, changed }) => [name, changed]),
+      });
+    } catch (error) {
+      send(String(error));
+    }
+  });
+})();"""
 
 # HTML5 tags that implicitly close an open <p> element
 P_CLOSING_START_TAGS = frozenset(
@@ -116,6 +471,7 @@ class ExplainerHTMLParser(HTMLParser):
         self.layers: set[str] = set()
         self.has_context = False
         self.has_verification = False
+        self.audit_pending = False
         self.headings: list[int] = []
         self.paragraphs: list[str] = []
         self.tables = 0
@@ -138,7 +494,6 @@ class ExplainerHTMLParser(HTMLParser):
         self._in_p = False
         self._p_buf: list[str] = []
         self._svg_stack: list[dict[str, Any]] = []
-        self._svg_defs_depth = 0
         self._in_svg_title = False
         self._svg_title_buf: list[str] = []
         self._button_stack: list[dict[str, Any]] = []
@@ -253,6 +608,8 @@ class ExplainerHTMLParser(HTMLParser):
             self.has_context = True
         elif mxplain_role == "verification":
             self.has_verification = True
+            if attr_map.get("data-audit", "").strip().lower() == "pending":
+                self.audit_pending = True
 
         if len(t) == 2 and t[0] == "h" and t[1] in "123456":
             self.headings.append(int(t[1]))
@@ -280,14 +637,6 @@ class ExplainerHTMLParser(HTMLParser):
                 }
             )
         elif t == "svg":
-            vb_parts = attr_map.get("viewbox", "").replace(",", " ").split()
-            vb_w = vb_h = None
-            if len(vb_parts) == 4:
-                try:
-                    vb_w = float(vb_parts[2])
-                    vb_h = float(vb_parts[3])
-                except ValueError:
-                    vb_w = vb_h = None
             svg_info = {
                 "role": attr_map.get("role", "").strip().lower(),
                 "aria_label": attr_map.get("aria-label", "").strip(),
@@ -296,10 +645,6 @@ class ExplainerHTMLParser(HTMLParser):
                 "has_title": False,
                 "first_child": None,
                 "bare_ids": [],
-                "diagonal_lines": 0,
-                "node_rects": 0,
-                "vb_w": vb_w,
-                "vb_h": vb_h,
             }
             if (
                 self._button_stack
@@ -312,35 +657,8 @@ class ExplainerHTMLParser(HTMLParser):
             cur_svg = self._svg_stack[-1]
             if cur_svg["first_child"] is None:
                 cur_svg["first_child"] = t
-            if t in SVG_DEFS_CONTAINERS:
-                self._svg_defs_depth += 1
             if t in ("title", "desc") and el_id in ("title", "desc"):
                 cur_svg["bare_ids"].append(el_id)
-            if self._svg_defs_depth == 0:
-                if t == "line":
-                    try:
-                        x1 = float(attr_map.get("x1", "0"))
-                        y1 = float(attr_map.get("y1", "0"))
-                        x2 = float(attr_map.get("x2", "0"))
-                        y2 = float(attr_map.get("y2", "0"))
-                        if abs(x2 - x1) >= 12 and abs(y2 - y1) >= 12:
-                            cur_svg["diagonal_lines"] += 1
-                    except ValueError:
-                        pass
-                elif t == "rect":
-                    try:
-                        rw = float(attr_map.get("width", "0"))
-                        rh = float(attr_map.get("height", "0"))
-                        is_bg = (
-                            cur_svg["vb_w"]
-                            and cur_svg["vb_h"]
-                            and rw >= cur_svg["vb_w"] * 0.9
-                            and rh >= cur_svg["vb_h"] * 0.9
-                        )
-                        if not is_bg and rw >= 40 and rh >= 28:
-                            cur_svg["node_rects"] += 1
-                    except ValueError:
-                        pass
 
     def handle_endtag(self, tag: str) -> None:
         t = tag.lower()
@@ -375,8 +693,6 @@ class ExplainerHTMLParser(HTMLParser):
             self.buttons.append(btn)
         elif t == "svg" and self._svg_stack:
             self.svgs.append(self._svg_stack.pop())
-        elif self._svg_stack and t in SVG_DEFS_CONTAINERS and self._svg_defs_depth > 0:
-            self._svg_defs_depth -= 1
 
     def handle_data(self, data: str) -> None:
         if self._in_style:
@@ -606,7 +922,7 @@ def validate_html(html_text: str, *, check_js: bool = True) -> dict[str, Any]:
     if placeholders:
         errors.append(f"Unresolved placeholder or unverified marker found: {', '.join(placeholders)}")
 
-    # 3. Required 3-layer Feynman structure, Context orientation & Verification Ledger
+    # 3. The three layers, the context block and the verification block
     for req in REQUIRED_LAYERS:
         if req not in parser.layers:
             errors.append(f"Missing required explainer layer: data-layer='{req}'.")
@@ -614,6 +930,10 @@ def validate_html(html_text: str, *, check_js: bool = True) -> dict[str, Any]:
         errors.append("Missing upfront Context & Impact block (data-mxplain='context').")
     if not parser.has_verification:
         errors.append("Missing Verification Ledger block (data-mxplain='verification').")
+    if parser.audit_pending:
+        warnings.append(
+            "The verification block still has data-audit='pending': check the claims against their sources, write the outcome in the block and update the attribute."
+        )
 
     # 4. Heading hierarchy
     h1_count = sum(1 for lvl in parser.headings if lvl == 1)
@@ -685,14 +1005,6 @@ def validate_html(html_text: str, *, check_js: bool = True) -> dict[str, Any]:
             errors.append(
                 f"<svg> #{idx} uses bare id(s) {sorted(set(svg['bare_ids']))}: prefix SVG title/desc IDs (e.g., '<slug>-title', '<slug>-desc')."
             )
-        if svg["diagonal_lines"] > 0:
-            warnings.append(
-                f"<svg> #{idx} has {svg['diagonal_lines']} diagonal <line> connector(s): prefer rounded orthogonal or curved <path> connectors."
-            )
-        if svg["node_rects"] > SVG_NODE_BUDGET:
-            warnings.append(
-                f"<svg> #{idx} exceeds the {SVG_NODE_BUDGET}-node complexity budget ({svg['node_rects']} node boxes): split into Overview + Detail."
-            )
 
     for idx, btn in enumerate(parser.buttons, start=1):
         if not (btn["text"] or btn["aria_label"] or btn["aria_labelledby"] or btn["child_label"]):
@@ -733,6 +1045,179 @@ def validate_html(html_text: str, *, check_js: bool = True) -> dict[str, Any]:
     }
 
 
+def find_browser() -> str | None:
+    """Return the path of Chrome, Edge or Chromium, or None. CHROME_PATH comes before any search."""
+    if configured := os.environ.get("CHROME_PATH"):
+        return configured
+    for name in BROWSER_NAMES:
+        if found := shutil.which(name):
+            return found
+
+    home = Path(os.path.expanduser("~"))
+    folders = [os.environ.get(name) for name in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
+    places = [Path(folder, browser) for browser in WINDOWS_BROWSERS for folder in folders if folder]
+    if sys.platform == "win32":
+        cache = os.environ.get("LOCALAPPDATA") or home / "AppData/Local"
+    elif sys.platform == "darwin":
+        cache = home / "Library/Caches"
+        places += [
+            Path(folder, f"Applications/{name}.app/Contents/MacOS/{name}") for name in MAC_BROWSERS for folder in ("/", home)
+        ]
+    else:
+        cache = os.environ.get("XDG_CACHE_HOME") or home / ".cache"
+
+    playwright = Path(os.environ.get("PLAYWRIGHT_BROWSERS_PATH") or Path(cache, "ms-playwright"))
+
+    def revision(path: Path) -> int:
+        return int(re.sub(r"\D", "", path.relative_to(playwright).parts[0]) or 0)
+
+    for pattern in PLAYWRIGHT_BROWSERS:
+        places += sorted(playwright.glob(pattern), key=revision, reverse=True)
+    return next((str(place) for place in places if place.is_file()), None)
+
+
+class PageNotOpened(Exception):
+    """The page could not be used in a browser; the message says why."""
+
+
+def _run_browser(command: list[str], folder: Path) -> int:
+    # Files, because a pipe would stay open as long as any process of a stopped browser.
+    with open(folder / "out", "wb") as out, open(folder / "err", "wb") as err:
+        browser = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=err, start_new_session=True)
+    try:
+        return browser.wait(BROWSER_SECONDS)
+    except BaseException:
+        # CHROME_PATH may name a script, so stop what it has started as well.
+        if os.name == "posix":
+            os.killpg(browser.pid, signal.SIGKILL)
+        browser.kill()
+        browser.wait()
+        raise
+
+
+def _open_page(html_text: str) -> dict[str, Any]:
+    """Use a copy of the page in a headless browser and return what the probe saw, by width."""
+    browser = find_browser()
+    if not browser:
+        raise PageNotOpened("no Chrome, Edge or Chromium was found")
+    start = PREAMBLE_RE.match(html_text).end()
+    folder = Path(tempfile.mkdtemp(prefix="mxplain-"))
+    command = [
+        browser, "--headless", f"--user-data-dir={folder / 'profile'}", "--no-first-run", "--hide-scrollbars",
+        "--window-size=1800,1200", "--host-resolver-rules=MAP * ~NOTFOUND",
+        "--webrtc-ip-handling-policy=disable_non_proxied_udp", "--virtual-time-budget=36000000",
+        "--dump-dom", (folder / "wrapper.html").as_uri(),
+    ]
+    try:
+        copy = f"{html_text[:start]}<script>{PROBE}</script>{html_text[start:]}"
+        (folder / "page.html").write_text(copy, encoding="utf-8")
+        (folder / "wrapper.html").write_text(WRAPPER, encoding="utf-8")
+        code = _run_browser(command, folder)
+        answer = re.search(rb"<pre>(.+?)</pre>", (folder / "out").read_bytes())
+        if not answer:
+            complaint = (folder / "err").read_text(encoding="utf-8", errors="replace") if code else ""
+            raise PageNotOpened(_plain(complaint) or f"the browser stopped with code {code} and no answer")
+        return json.loads(answer[1])
+    except subprocess.TimeoutExpired:
+        raise PageNotOpened(f"no answer after {BROWSER_SECONDS} seconds: a loop that never ends or a slow machine") from None
+    except OSError as exc:
+        raise PageNotOpened(str(exc)) from exc
+    finally:
+        for _ in range(20):
+            shutil.rmtree(folder, ignore_errors=True)
+            if not folder.exists():
+                break
+            time.sleep(0.1)
+
+
+def _plain(value: Any, limit: int = 240) -> str:
+    """Return text that comes from the page or the browser as one printable line."""
+    text = " ".join("".join(char if char.isprintable() else " " for char in str(value)[:2000]).split())
+    return text if len(text) <= limit else f"{text[:limit]}..."
+
+
+def _page_findings(
+    seen: dict[str, Any], html_text: str, known_errors: list[str]
+) -> tuple[list[str], list[str], dict[str, Any]]:
+    """Turn what the probe saw into errors, warnings and measurements."""
+    phone, desktop = seen["390"], seen["1280"]
+    for failure in (phone, desktop):
+        if isinstance(failure, str):
+            raise PageNotOpened(f"the check stopped with {_plain(failure)}")
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    def when(control: Any) -> str:
+        return f"after using '{_plain(control)}'" if control else "when the page opens"
+
+    for error in phone["errors"] + desktop["errors"]:
+        text = _plain(error["text"])
+        line = int(error["line"]) - PROBE.count("\n")
+        if not any(text in known for known in known_errors + errors):
+            where = f" (line {line})" if line > 0 else ""
+            errors.append(f"Script error {when(error['control'])}{where}, correct the code there: {text}")
+
+    overflow = phone["overflow"]
+    if overflow:
+        errors.append(
+            f"Sideways overflow of {int(overflow['pixels'])} pixels at 390 pixels of width {when(overflow['control'])}, "
+            f"because of {_plain(overflow['element'])}: "
+            "let it wrap or shrink, or scroll in a container of its own (.table-wrap, .svg-wrap)."
+        )
+
+    labels = sorted((round(float(size), 1), _plain(words)) for size, words in phone["sizes"])
+    small = [size for size, _ in labels if size < MIN_LABEL_PIXELS]
+    if small:
+        warnings.append(
+            f"{len(small)} of {len(labels)} SVG labels are under {MIN_LABEL_PIXELS} pixels at 390 pixels of width, "
+            f"the smallest {small[0]} ('{labels[0][1]}'): draw on a canvas up to 340 units wide with labels of "
+            "12 units or more, and show it no smaller than that (min-width in pixels)."
+        )
+
+    cut = phone["cut"] or desktop["cut"]
+    if cut:
+        warnings.append(
+            f"The SVG label '{_plain(cut['words'])}' is cut at the edge of its drawing {when(cut['control'])}: "
+            "move it inwards or enlarge the canvas (viewBox)."
+        )
+
+    first = None if desktop["first"] is None else round(desktop["first"])
+    if first is None or first > DESKTOP_HEIGHT:
+        problem = "No control is visible when the page opens" if first is None else (
+            f"The first control ends at {first} pixels, below the first 1280x{DESKTOP_HEIGHT} screen"
+        )
+        warnings.append(f"{problem}: put the main figure right after the two opening sentences, its controls above the drawing.")
+
+    works: dict[str, bool] = {}
+    for name, changed in phone["controls"] + desktop["controls"]:
+        works[_plain(name)] = bool(changed) or works.get(_plain(name), False)
+    silent = [name for name, changed in works.items() if not changed]
+    if silent:
+        names = ", ".join(f"'{name}'" for name in silent[:6]) + (f" and {len(silent) - 6} more" if len(silent) > 6 else "")
+        warnings.append(f"Control(s) that change nothing when used: {names}. Make each one show its effect at once, or remove it.")
+
+    broken = {_plain(entry["word"]): entry["control"] for entry in desktop["broken"] + phone["broken"]}
+    if broken:
+        parser = ExplainerHTMLParser()
+        parser.feed(html_text)
+        parser.close()
+        written = " ".join(parser.visible_text_chunks)
+        for word, control in broken.items():
+            if not re.search(rf"\b{re.escape(word)}\b", written):
+                warnings.append(f"'{word}' appears in the text {when(control)}: correct the formula or the limits of the input.")
+
+    return errors, warnings, {
+        "overflow_at_390": int(overflow["pixels"]) if overflow else 0,
+        "svg_labels": len(labels),
+        "svg_labels_under_11": len(small),
+        "smallest_svg_label": labels[0][0] if labels else None,
+        "cut_svg_label": _plain(cut["words"]) if cut else None,
+        "first_control_bottom": first,
+        "controls_used": len(works),
+        "controls_without_effect": silent,
+    }
+
+
 def validate_file(path: Path, *, check_js: bool = True) -> dict[str, Any]:
     try:
         html_text = path.read_text(encoding="utf-8-sig")
@@ -745,6 +1230,19 @@ def validate_file(path: Path, *, check_js: bool = True) -> dict[str, Any]:
             "stats": {},
         }
     result = validate_html(html_text, check_js=check_js)
+    try:
+        errors, warnings, measures = _page_findings(_open_page(html_text), html_text, result["errors"])
+    except (PageNotOpened, LookupError, TypeError, ValueError, ArithmeticError, RecursionError) as exc:
+        reason = str(exc) if isinstance(exc, PageNotOpened) else f"its answer cannot be read, {exc!r}"
+        errors, measures = [], None
+        warnings = [
+            f"The page was not opened in a browser ({reason}), so its scripts, controls and layout are unchecked. "
+            "Remove the cause and validate again: CHROME_PATH can name the browser to start."
+        ]
+    result["errors"] += errors
+    result["warnings"] += warnings
+    result["ok"] = not result["errors"]
+    result["stats"]["browser"] = measures
     result["file"] = str(path)
     return result
 

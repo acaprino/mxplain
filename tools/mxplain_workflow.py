@@ -14,9 +14,11 @@ LEDGER_KEY = "verification_ledger"
 PASSING_VERDICTS = frozenset({"PASS", "PASS WITH FIXES"})
 AUDIT_VERDICTS = PASSING_VERDICTS | {"NEEDS SOURCE"}
 SIMULATION_PARITY = "simulation_math_parity"
-_ASSETS = Path("capabilities/assets")
-_VALIDATOR = _ASSETS / "validate_explainer.py"
-_BROWSER_CHECK = _ASSETS / "check_visualize.py"
+_SCRIPTS = Path("scripts/mxplain-skills/skills/mxplain/scripts")
+_VALIDATOR = _SCRIPTS / "validate_explainer.py"
+_BROWSER_CHECK = _SCRIPTS / "check_visualize.py"
+# Pages that passed in a browser, by digest: a new hand-over of the same bytes does not open them again.
+_PASSED: dict[str, dict[str, Any]] = {}
 
 
 def require_final_audit(selections: list[dict[str, Any]]) -> None:
@@ -58,13 +60,15 @@ def verify_document(path: Path, package_root: Path, *, browser_audit: bool = Fal
     if not validator.is_file():
         raise ValueError("The packaged MXplain HTML validator is missing")
     digest = artifact_digest(path)
-    validate_file = runpy.run_path(str(validator))["validate_file"]
-    result = validate_file(path)
-    if not result["ok"]:
-        errors = "; ".join(result["errors"])
-        raise ValueError(f"HTML validation failed for {path.name}: {errors}")
-    embedded_players = result["stats"].get("embedded_players", 0)
-    visualize_players = result["stats"].get("visualize_players", 0)
+    stats = _PASSED.get(digest)
+    if stats is None:
+        result = runpy.run_path(str(validator))["validate_file"](path)
+        if not result["ok"]:
+            errors = "; ".join(result["errors"])
+            raise ValueError(f"HTML validation failed for {path.name}: {errors}")
+        stats = result["stats"]
+    embedded_players = stats.get("embedded_players", 0)
+    visualize_players = stats.get("visualize_players", 0)
     if browser_audit and embedded_players != visualize_players:
         raise ValueError("The audit requires the supported Visualize wrapper or a native visual for every embedded player")
     if browser_audit and visualize_players:
@@ -78,6 +82,8 @@ def verify_document(path: Path, package_root: Path, *, browser_audit: bool = Fal
             raise ValueError(f"Visualize browser audit failed: {exc}") from exc
     if artifact_digest(path) != digest:
         raise ValueError("The HTML file changed while it was being validated; run validation again")
+    if stats.get("browser") is not None:
+        _PASSED[digest] = stats
     return digest, bool(embedded_players)
 
 

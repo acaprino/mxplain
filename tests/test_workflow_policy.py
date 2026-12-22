@@ -38,7 +38,7 @@ class WorkflowPolicyTests(unittest.TestCase):
                     if not entry.startswith(prefix) or entry.endswith("/"):
                         continue
                     relative = Path(entry[len(prefix):])
-                    if relative.parts[0] not in {"capabilities", "prompts", "mukade", "muro"} and relative.name not in {
+                    if relative.parts[0] not in {"capabilities", "prompts", "scripts", "mukade", "muro"} and relative.name not in {
                         "ROUTER.md", "delivery.json", "entries.json", "sources.json",
                     }:
                         continue
@@ -223,6 +223,30 @@ class WorkflowPolicyTests(unittest.TestCase):
             file.write("\n<!-- Changed after audit. -->\n")
         with self.assertRaisesRegex(ValueError, "artifact_attestation"):
             self.coordinator.complete(audit["map_id"])
+
+    def test_only_a_page_that_passed_in_a_browser_is_not_opened_again(self):
+        workflow = importlib.import_module("mxplain_test_mukade.mxplain_workflow")
+        validator = self.project / workflow._VALIDATOR
+        validator.parent.mkdir(parents=True)
+        validator.write_text(
+            "def validate_file(path):\n"
+            "    page = path.read_text(encoding='utf-8')\n"
+            "    with open(path.with_suffix('.log'), 'a') as log:\n"
+            "        log.write('x')\n"
+            "    browser = None if 'no browser' in page else {'controls_used': 1}\n"
+            "    return {'ok': 'broken' not in page, 'errors': ['broken'], 'stats': {'browser': browser}}\n",
+            encoding="utf-8",
+        )
+        for page, runs in (("passed", 1), ("no browser", 2), ("broken", 2)):
+            with self.subTest(page=page):
+                path = self.project / f"{page}.html"
+                path.write_text(f"{page} {self.project}", encoding="utf-8")
+                for _ in range(2):
+                    try:
+                        workflow.verify_document(path, self.project)
+                    except ValueError as exc:
+                        self.assertIn("broken", str(exc))
+                self.assertEqual("x" * runs, path.with_suffix(".log").read_text())
 
     def test_audit_denies_an_embed_without_the_browser_qa_contract(self):
         csp = (

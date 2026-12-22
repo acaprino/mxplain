@@ -1,4 +1,4 @@
-"""Rebuild an MXplain .mp, including its workflow policy and offline player tools."""
+"""Rebuild an MXplain .mp, including its workflow policy."""
 
 from __future__ import annotations
 
@@ -16,8 +16,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 MUKADE_REVISION = "da9a3364ee2f5169f04e7e2c20011b1fa0adb786"
-DEFAULT_OPERATION = "Rebuild MXplain with audit and player tools"
-PLAYER_TOOLS = ("validate_explainer.py", "embed_visualize.py", "check_visualize.py", "visualize_venturi.mjs")
+DEFAULT_OPERATION = "Rebuild MXplain with its audit policy"
 
 
 def sha256(path: Path) -> str:
@@ -53,10 +52,6 @@ def stage_mxplain(work: Path, factory: Path) -> None:
     subprocess.run(["git", "apply", str(ROOT / "tools" / "mukade-mxplain.patch")], cwd=work, check=True)
     shutil.copyfile(ROOT / "tools" / "mxplain_workflow.py", runtime / "mxplain_workflow.py")
     shutil.copyfile(factory / "LICENSE", runtime / "MUKADE-LICENSE")
-    assets = work / "capabilities" / "assets"
-    assets.mkdir(parents=True, exist_ok=True)
-    for name in PLAYER_TOOLS:
-        shutil.copyfile(ROOT / "skills" / "mxplain" / "scripts" / name, assets / name)
 
 
 def save_candidate(candidate: Path, output: Path, extension_before: bytes | None) -> None:
@@ -86,7 +81,7 @@ def save_candidate(candidate: Path, output: Path, extension_before: bytes | None
 
 def build(
     base: Path, output: Path, mukade_repository: Path, draft: Path | None, step: str,
-    operation: str = DEFAULT_OPERATION, summary: Path | None = None,
+    operation: str = DEFAULT_OPERATION, summary: Path | None = None, fetch: bool = False,
 ) -> None:
     original_digest = sha256(base)
     if output != base and output.exists():
@@ -111,7 +106,7 @@ def build(
                 ".mukade", "mukade", ".muro", "muro", "inputs", "release"))
         stage_mxplain(work, factory)
         mukade("commit", str(work), "--out", str(candidate), "--expect-digest", original_digest,
-               "--packaged-inputs", "--step", step, "--operation", operation,
+               *(() if fetch else ("--packaged-inputs",)), "--step", step, "--operation", operation,
                *(("--summary", str(summary)) if summary else ()))
         mukade("verify", str(candidate), "--cache", str(temporary / "verify-cache"))
         if sha256(base) != original_digest or (output != base and output.exists()):
@@ -126,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base", type=Path, default=ROOT / "mxplain.mp")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--draft", type=Path, help="Unpacked MXplain project containing optional capability edits")
+    parser.add_argument("--fetch", action="store_true",
+                        help="Read the source from its repository: needed when the draft names another commit or other files")
     parser.add_argument("--step", default="none", choices=("none", "patch", "minor", "major"))
     parser.add_argument("--operation", default=DEFAULT_OPERATION, help="What this build did, for the project's history")
     parser.add_argument("--summary", type=Path, help="Markdown file with the changelog text of this version")
@@ -134,7 +131,8 @@ def main(argv: list[str] | None = None) -> int:
         base = args.base.resolve(strict=True)
         output = args.output.resolve() if args.output else base
         summary = args.summary.resolve(strict=True) if args.summary else None
-        build(base, output, args.mukade_repo.resolve(strict=True), args.draft, args.step, args.operation, summary)
+        build(base, output, args.mukade_repo.resolve(strict=True), args.draft, args.step, args.operation, summary,
+              args.fetch)
     except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"MXplain build: {exc}\n")
     return 0

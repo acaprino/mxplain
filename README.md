@@ -1,117 +1,102 @@
 # MXplain
 
-Verified, technical-minimalist interactive HTML explainers packaged as a [Muro](https://github.com/acaprino/muro) project (`.mp`), ready to install on **Claude Code**, **Codex**, **Gemini CLI**, **Antigravity**, and other Muro-supported hosts.
+Explains a concept, a bug fix, a codebase, a paper or a process as one HTML page. The page opens offline, has a figure the reader can operate, and every claim in it has been checked against its source.
 
-Turns **any bug fix, code change, codebase mechanism, concept, paper, or technical process** into a single, offline-ready, **technical-minimalist interactive HTML explainer** — with upfront feature/impact context, Feynman progressive depth, ADHD-friendly rhythm, operable inline SVG/Canvas visuals, X-vs-Y comparisons, natural de-AI prose, and a mandatory claim-by-claim anti-hallucination gate.
+## Use
+
+Ask in your own words. The page is written in the language of the request.
+
+| Ask | What it does |
+|---|---|
+| "Explain how attention works as an interactive page" | Finds the primary source, collects the facts and builds the page |
+| "Explain this paper" with a PDF or a link | Reads the whole document and explains it in the order that is easiest to follow, with the limits the authors state |
+| "Explain what this fix changed and why it broke" | Follows one real case through the code, with `file:line` references, then builds the page |
+| "Check the numbers in this explainer" | Goes back to the sources, recomputes the numbers, corrects the page or lists the corrections |
+
+A page has three parts: the point in two sentences with the figure beside it, a worked example with small real numbers, and how the thing really works, with a comparison table. It ends with the sources and the outcome of the check. It has a light and a dark theme, works from the keyboard and on a phone, and respects reduced motion.
 
 ## Install
 
-### Claude Code
+**Claude Code**
 
 ```sh
 claude plugin marketplace add acaprino/mxplain
 claude plugin install mxplain@mxplain
 ```
 
-*(For a local checkout: `claude plugin marketplace add <path-to-mxplain>` + `claude plugin install mxplain@mxplain`, or one session via `claude --plugin-dir <path-to-mxplain>/mxplain/adapters/claude-code`.)*
-
-### Codex
+**Codex**
 
 ```sh
 codex plugin marketplace add acaprino/mxplain
 codex plugin add mxplain@mxplain
 ```
 
-*(For a local checkout: `codex plugin marketplace add <path-to-mxplain>` + `codex plugin add mxplain@mxplain`.)*
-
-### Gemini CLI
-
-Uses `gemini-extension.json` and root `skills/` auto-discovery:
+**Gemini CLI**, which reads `skills/` directly
 
 ```sh
 gemini extensions install https://github.com/acaprino/mxplain
 ```
 
-*(Or link a local clone: `gemini extensions link <path-to-mxplain>`.)*
-
-### Antigravity (`agy` / `~/.gemini/config`)
+**Antigravity**
 
 ```sh
 agy plugin install <path-to-mxplain>/mxplain/adapters/antigravity
 ```
 
-### Muro Desktop & Other Harnesses
+**Mukade:** Sync, **Add plugin**, `https://github.com/acaprino/mxplain`, or choose `mxplain.mp` on your computer.
 
-- **Muro desktop:** **Sync -> Add plugin** -> `https://github.com/acaprino/mxplain` (or choose `mxplain.mp` locally).
-- **OpenCode, Pi, Hermes, VS Code Copilot:** follow `mxplain/adapters/<harness>/INSTALL.md` or run `muro project extract mxplain.mp --harness <harness> --out <dir>`.
+**OpenCode, Pi, Hermes and VS Code Copilot:** follow `mxplain/adapters/<host>/INSTALL.md`.
 
-## Animated explanations in 0.1.5
+Python 3 builds and checks the page. If Chrome, Edge or Chromium is installed, the check also opens the page at phone and desktop width and tries its controls. With Node.js it also checks the syntax of the scripts. Set `CHROME_PATH` to choose another browser of that family.
 
-Ask for an animation when the reader needs to see a change over time or explore how one control affects another. For example, “Create an offline explainer of a Venturi atomizer. Let me change the pump speed and nozzle width and see when liquid starts to lift.” A static comparison or code trace can use the native SVG or Canvas visual.
+## What is inside
 
-The reader opens the optional Visualize player with a button. It runs inside the same HTML file, starts paused, and works offline. With reduced motion enabled, the reader gets the native visual and the player stays unloaded. The supported Venturi build uses the unrounded pressure to decide whether liquid lifts. At 48% pump speed and a 0.7 mm nozzle it shows `No lift`. [Visualize source at the supported revision](https://github.com/Aaryan1524/Visualize/tree/688a8640815cfe7de3264bc7b822ca398dfc6089)
+| Skill | What it does |
+|---|---|
+| [`mxplain`](skills/mxplain/SKILL.md) | Collects the facts, writes the content, builds the page |
+| [`mxplain-codebase`](skills/mxplain-codebase/SKILL.md) | Collects the facts when the subject is code |
+| [`mxplain-verify`](skills/mxplain-verify/SKILL.md) | Checks every claim and corrects the page |
 
-The coordinator requires a final `explainer-verify` step for every generated page. The audit records the HTML path and SHA-256. Missing evidence, an untested required check, or a `NEEDS SOURCE` verdict keeps the audit open. Correct the page or supply the source and retry that step. An embedded player also requires a passing offline browser check.
+- `skills/mxplain/scripts/build_page.py` puts the frame (`shell.html`) around the content and checks the page.
+- `skills/mxplain/scripts/validate_explainer.py` is the check alone.
+- [`examples/transformer-attention.html`](examples/transformer-attention.html) is a finished page, in Italian.
 
-## What Is Inside
+In the packaged plugin a page counts as finished only after the claim check. The coordinator keeps the path and the SHA-256 of the file it checked, and asks for the check again if the file changes.
 
-`mxplain.mp` contains the pinned MXplain skill sources, the coordinator, the routing cases and the installable adapters. The store workflow publishes the adapters and both marketplace manifests from that archive. The GitHub release includes the project file, a ZIP of the extracted plugin and a SHA-256 checksum for each download. [Release workflow](.github/workflows/release.yml) · [Download MXplain 0.1.6](https://github.com/acaprino/mxplain/releases/tag/mxplain-v0.1.6)
+### A moving scene
 
-| Capability | Discovery Entry | Purpose |
-| :--- | :--- | :--- |
-| **`html-explainer`** | `mxplain-explain` | Turns concepts, papers, articles, PDFs, processes, or codebase traces into verified single-file interactive HTML + natural prose + `validate_explainer.py` check |
-| **`codebase-explainer`** | `mxplain-codebase` | Traces bug fixes, diffs, modules, and repositories hop by hop with verified `file:line` citations, verbatim snippets, and failure edges |
-| **`explainer-verify`** | `mxplain-verify` | Claim-by-claim anti-hallucination quality gate auditing facts, formulas, interactive JS math parity, analogies, and code references |
+When motion in space is what must be understood, a page can also hold a scene made with [Visualize](https://github.com/Aaryan1524/Visualize), a separate project. The scene opens with a button, starts paused and works offline. A reader who has asked for reduced motion sees the figure alone. `skills/mxplain/scripts/visualize_venturi.mjs` builds one example, a Venturi atomizer, from [this revision](https://github.com/Aaryan1524/Visualize/tree/688a8640815cfe7de3264bc7b822ca398dfc6089) of Visualize.
 
-- **Offline Guide:** [`mxplain/GUIDE.html`](mxplain/GUIDE.html)
-- **Live Example:** [`examples/transformer-attention.html`](examples/transformer-attention.html) (Transformer Scaled Dot-Product & Multi-Head Attention, in Italian)
-- **Gemini CLI Extension:** [`gemini-extension.json`](gemini-extension.json) + [`skills/`](skills/)
+## Change and release
 
-## Design Invariants
+`skills/` holds the method and the scripts. `mxplain.mp` is the [Mukade](https://github.com/acaprino/mukade) project that packages them for every host. The folder `mxplain/`, the two `marketplace.json` files and `releases/` are generated at each release: do not edit them by hand.
 
-1. **Context First + 3-Layer Feynman Ladder:** `01 Context, Impact & 2-Line Core` -> `02 Concrete Example + Analogy (with breakdown limit)` -> `03 Real Mechanism + Operable Visual + X-vs-Y Table`.
-2. **Editorial SVG Craft (Zero Mermaid Slop):** Hand-crafted inline SVGs on a 4px grid (`<= 9` nodes, `1–2` focal accents, rounded orthogonal connectors, **Architecture Delta** `Before · Changes · After`, and `<title>`/`<desc>` Accessible SVG contract).
-3. **ADHD-Friendly Rhythm:** Concrete example before abstract theory, paragraphs capped at `<= 75` words, visible groups `<= 5` items, collapsible `<details>` for prerequisites and deep math, sticky progress bar and jump links.
-4. **Fixed Technical Minimalist UI:** Full-width responsive shell with a sticky vertical sidebar on desktop (compact horizontal bar on mobile), light/dark toggle, WCAG AA contrast, zero external CDNs or fonts, `tabular-nums`, `:focus-visible`, and `prefers-reduced-motion`.
-5. **Zero Unverified Claims + Natural Prose:** Mandatory `explainer-verify` audit followed by the de-AI natural prose pass (`prose-humanize.md`) and `validate_explainer.py`.
-6. **Output Language Matches the Prompt:** Skill instructions stay in English; generated HTML pages match the user's language.
+1. Change `skills/`, commit and push.
+2. Unpack `mxplain.mp`, write that commit in its `sources.json` and `native-sources.json` and in the `native-sources.json` of this folder, then rebuild. `--fetch` reads the source from GitHub at the new commit. Leave it out when only capabilities or routing cases change. `--output <new file>` makes a trial that leaves the store as it is.
 
-## Changing & Releasing MXplain
+   ```sh
+   python tools/build_mxplain.py --mukade-repo /path/to/mukade --draft <unpacked project> --fetch --step patch
+   ```
 
-Open `mxplain.mp` in Mukade. Rebuild the archive with the pinned Mukade factory whenever the capabilities, validator, workflow checks, or Visualize helpers change. The builder includes the audit checks in each adapter.
+3. Merge to `main` without squashing, so that the source commit stays reachable. The [release workflow](.github/workflows/release.yml) checks the project, runs the tests, regenerates the store files and publishes the release.
 
-```sh
-python tools/build_mxplain.py --mukade-repo /path/to/mukade --step patch
-```
-
-Use `--draft <unpacked-project>` to include edits to the archive's capabilities or routing cases. For a trial build, pass `--output` with a fresh path. This leaves the store files unchanged.
-
-The default build updates both `mxplain.mp` and the version in `gemini-extension.json`. To publish, verify the build and push both files together to `main`. GitHub Actions runs the store tests, refreshes the generated files, tags the release and uploads the assets.
-
-## Verification & Tests
-
-Run the Python regressions and the example validator with Python 3 and Node.js available.
+## Tests
 
 ```sh
 python -m pytest -q tests
-python skills/mxplain/scripts/validate_explainer.py examples/transformer-attention.html
 ```
 
-To include the packaged catalog and cross-host routing tests, set `MURO_ROOT` to the absolute path of `factory/` in that Mukade checkout and `MURO_PROJECT` to the unpacked project. For example, in a POSIX shell run
+To include the packaged catalog and the routing of every host, unpack the project and set two variables. `MURO_ROOT` is the absolute path of `factory/` in a Mukade checkout.
 
 ```sh
-PYTHONPATH="$MURO_ROOT" python -m muro project unpack mxplain.mp --out "$MURO_PROJECT"
+PYTHONPATH="$MURO_ROOT" python -m mukade project unpack mxplain.mp --out "$MURO_PROJECT"
 MURO_ROOT="$MURO_ROOT" MURO_PROJECT="$MURO_PROJECT" python -m pytest -q tests
 ```
 
-For the full Venturi model test, set `MXPLAIN_VISUALIZE_HOME` to the pinned Visualize checkout with `esbuild@0.28.2` and `three@0.187.0` resolvable from it. Run `node --test tests/visualize_venturi.test.mjs` with Node.js 24 to check all 810 pump and nozzle settings.
+To test the Venturi model on all 810 settings, set `MXPLAIN_VISUALIZE_HOME` to a checkout of Visualize at the revision above, with `esbuild@0.28.2` and `three@0.187.0` installed, and run `node --test tests/visualize_venturi.test.mjs` with Node.js 24.
 
-For a finished page with an embedded player, install Python Playwright and Chrome or Chromium, then run `python skills/mxplain/scripts/check_visualize.py explainer.html`. The check exercises keyboard controls, offline playback and reduced motion at desktop and mobile widths. Set `CHROME_PATH` to select a browser executable.
+[AGENTS.md](AGENTS.md) explains how to replay the routing in the store lab.
 
-## Store lab
+## License
 
-For each new version, the [release workflow](.github/workflows/release.yml) checks
-the project, rebuilds from packaged inputs, replays the carried plugin and runs the
-store tests before publication. The [local procedure](AGENTS.md) explains how to
-inspect missing intents and ambiguous alternatives. Replay uses declared answers.
-Evaluate model routing and activation separately.
+MIT, see [`LICENSE`](LICENSE).

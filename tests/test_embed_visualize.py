@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -17,7 +18,8 @@ class EmbedVisualizeTests(unittest.TestCase):
         player = folder / "player.html"
         output = folder / "embedded.html"
         sample = (ROOT / "examples" / "transformer-attention.html").read_text(encoding="utf-8")
-        draft.write_text(sample.replace('<h2 id="h-mechanism">', body + '<h2 id="h-mechanism">'), encoding="utf-8")
+        mechanism = re.search(r'<section [^>]*data-layer="mechanism"[^>]*>', sample).end()
+        draft.write_text(sample[:mechanism] + body + sample[mechanism:], encoding="utf-8")
         player.write_text("<!doctype html><html><head><title>Player</title></head><body>Demo</body></html>",
                           encoding="utf-8")
         result = subprocess.run(
