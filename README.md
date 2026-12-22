@@ -72,10 +72,10 @@ When motion in space is what must be understood, a page can also hold a scene ma
 `skills/` holds the method and the scripts. `mxplain.mp` is the [Mukade](https://github.com/acaprino/mukade) project that packages them for every host. The folder `mxplain/`, the two `marketplace.json` files and `releases/` are generated at each release: do not edit them by hand.
 
 1. Change `skills/`, commit and push.
-2. Point the source in `mxplain.mp` at that commit and rebuild it. Use `--draft <unpacked project>` when the capabilities or the routing cases change too, and `--output <new file>` for a trial that leaves the store as it is.
+2. Unpack `mxplain.mp`, write that commit in its `sources.json` and `native-sources.json` and in the `native-sources.json` of this folder, then rebuild. `--fetch` reads the source from GitHub at the new commit. Leave it out when only capabilities or routing cases change. `--output <new file>` makes a trial that leaves the store as it is.
 
    ```sh
-   python tools/build_mxplain.py --mukade-repo /path/to/mukade --step patch
+   python tools/build_mxplain.py --mukade-repo /path/to/mukade --draft <unpacked project> --fetch --step patch
    ```
 
 3. Merge to `main` without squashing, so that the source commit stays reachable. The [release workflow](.github/workflows/release.yml) checks the project, runs the tests, regenerates the store files and publishes the release.
