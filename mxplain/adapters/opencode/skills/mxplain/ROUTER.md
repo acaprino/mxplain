@@ -10,7 +10,7 @@ Interactive HTML pages that explain a concept, a document, a process or code, wi
 
 ## How the parts fit
 
-- The method is this repository's own `skills/`, pinned at commit `e0d37223b9303ca9d05b7da38f5805b2f5e88586`. Each capability opens the skill it belongs to and adds only what the coordinated work needs: what to hand over and which checks to record.
+- The method is this repository's own `skills/`, pinned at commit `d82f17940cd69a0ac620d7fbc6aee1e0c20450d7`. Each capability opens the skill it belongs to and adds only what the coordinated work needs: what to hand over and which checks to record.
 - `codebase-explainer` collects the facts from code. `html-explainer` needs it only when the subject is code, and otherwise collects the facts itself.
 - `explainer-verify` follows every `html-explainer`, one check for each page, and also works alone on a page that already exists.
 - The scripts travel once, with the source. The coordinator runs the same validator the page builder runs.

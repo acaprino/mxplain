@@ -36,7 +36,7 @@ Return `codebase_trace` as JSON `{"scope": "bugfix|mechanism|overview", "impacte
 
 ## Sources
 
-Source: mxplain-skills (`https://github.com/acaprino/mxplain`, commit `e0d37223b9303ca9d05b7da38f5805b2f5e88586`, MIT).
+Source: mxplain-skills (`https://github.com/acaprino/mxplain`, commit `d82f17940cd69a0ac620d7fbc6aee1e0c20450d7`, MIT).
 - Selected paths: `skills/mxplain-codebase/SKILL.md` (packaged as `SKILL.source.md`).
 - Coexistence adaptation: the source goes on to build the page. Here the trace is an output of its own, so that `html-explainer` writes from it and `explainer-verify` checks against it.
 - Relations: comes before `html-explainer` when the subject is code.
