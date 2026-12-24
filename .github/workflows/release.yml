@@ -7,7 +7,7 @@ on:
 permissions: { contents: write }
 jobs:
   store:
-    uses: acaprino/mukade/.github/workflows/project-store.yml@481eeb78d171169900eb5e0c57627f24d156d606
+    uses: acaprino/mukade/.github/workflows/project-store.yml@630bcaf4b6a564b584ed1b8a086ef15aee4ff97a
     with:
       packaged_inputs: true
-      mukade_ref: 481eeb78d171169900eb5e0c57627f24d156d606
+      mukade_ref: 630bcaf4b6a564b584ed1b8a086ef15aee4ff97a
